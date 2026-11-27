@@ -94,3 +94,24 @@ h1, h2 { text-wrap: balance; }
 .mini{min-width:0}@media(max-width:560px){.mini strong{font-size:1rem;white-space:normal}}
 @media(max-width:560px){.nav-inner{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:flex-start;gap:18px}.nav-inner::-webkit-scrollbar{display:none}.nav-inner>a{font-size:.86rem}}
 .grid-two .diverging li{grid-template-columns:1fr auto;gap:4px 10px}.grid-two .dv-track{grid-column:1/-1;order:3}
+
+.latest-fiscal .metric { margin-bottom: 12px; font-size: clamp(1.35rem, 2.4vw, 2rem); color: var(--accent); }
+.fiscal-changes { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.fiscal-changes li > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: .91rem; }
+.fiscal-changes li strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fiscal-changes .track, .fiscal-changes .fill { display: block; }
+.comparison-table { min-width: 36rem; }
+.income-details h4 { margin: 1.4rem 0 .35rem; }
+.district-project-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.skip:not(:focus) { opacity: 0; pointer-events: none; }
+
+@media (max-width: 560px) {
+  .comparison-table { display: block; min-width: 0; }
+  .comparison-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .comparison-table tbody { display: block; }
+  .comparison-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .comparison-table tbody th { grid-column: 1 / -1; }
+  .comparison-table tbody th, .comparison-table tbody td { border: 0; padding: 0; }
+  .comparison-table tbody td { text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: .8rem; }
+  .comparison-table td::before { content: attr(data-column); display: block; color: var(--muted); font-weight: 650; font-size: .72rem; }
+}

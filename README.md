@@ -25,4 +25,6 @@ Tipografía local [DM Sans](https://github.com/googlefonts/dm-fonts) bajo [SIL O
 
 Los gráficos están en ssets/charts.js (sin dependencias). Sin Node, scripts/pack-data.ps1 arma ssets/data.js; scripts/import-series.ps1 y scripts/import-planillas-2026.ps1 (con scripts/pdf-text.ps1) regeneran los conjuntos nuevos desde las fuentes de [FUENTES.md](FUENTES.md).
 
-Pendientes de datos para una versión más profunda: apertura programática completa, listado integral de obras por partido, ejecución con crédito vigente por organismo y cuentas propias por municipio. La comparación del proyecto con el crédito inicial 2026 usa una inflación promedio proyectada de 21,4%. Las series ejecutadas usan IPC observado.
+La actualización del 27 de noviembre incorpora el gasto devengado y la deuda a septiembre de 2026, las transferencias del mismo período a los 135 partidos comparadas con 2025, la Planilla H completa y más aperturas de las cuentas municipales. El saldo financiero se muestra hasta el primer semestre. La previsión de cierre anual se presenta por separado.
+
+Los nuevos datos se regeneran con `python scripts/import-budget2026.py /ruta/a/las/fuentes` y `python scripts/import-fiscal-update.py /ruta/a/las/fuentes`, después de preparar los datos base. El crédito inicial y la proyección de cierre 2026 se comparan con el proyecto usando el 21,4% de inflación promedio anual. Las comparaciones de ejecución usan IPC observado.

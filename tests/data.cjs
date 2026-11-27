@@ -136,3 +136,49 @@ t('La ejecución provincial del semestre cierra en sus identidades',()=>{
   assert(e.priceRatio>1.2&&e.priceRatio<1.5);
   assert.equal(dataset('sources').execution2026[1].slice(0,8),'https://');
 });
+t('Los gastos de septiembre mantienen el corte, el total y la apertura de Contaduría',()=>{
+  const {september,ipcRatios}=dataset('fiscal-update');
+  assert.equal(september[2026].economic.total,33153890800000);
+  assert.equal(september[2025].economic.total,26209682470000);
+  assert.equal(september[2026].economic.interest,1363924250000);
+  assert.equal((100*(september[2026].economic.total/september[2025].economic.total/ipcRatios[9]-1)).toFixed(1),'-4.7');
+  for(const {economic,purpose,functions} of Object.values(september)){
+    assert.equal(economic.current+economic.capital,economic.total);
+    assert(Math.abs(Object.values(purpose).reduce((a,b)=>a+b,0)-economic.total)<=50_000);
+    for(const [key,amount] of Object.entries(purpose)){
+      assert(Math.abs(Object.values(functions[key]).reduce((sum,[,v])=>sum+v,0)-amount)<=50_000);
+    }
+  }
+});
+t('Las obras y la comparación municipal reconcilian sus totales y coberturas',()=>{
+  const {purpose,projects,projectTotals,projectUnallocated,projectLines}=dataset('budget2026');
+  const {transfersSep2025,transfersSep2026,population2026,closing2026PurposeMillions,decentralizedTaxes}=dataset('fiscal-update');
+  const {districts:records}=dataset('municipios');
+  const districts=records.map(d=>d.id).sort();
+  assert.deepEqual(Object.keys(transfersSep2025).sort(),districts);
+  assert.deepEqual(Object.keys(population2026).sort(),districts);
+  assert.deepEqual(Object.keys(transfersSep2026).sort(),districts);
+  assert(Object.values(population2026).every(x=>x>0));
+  for(const {id,current} of records){
+    assert.deepEqual(transfersSep2026[id].slice(0,3),current);
+    assert(transfersSep2026[id][0]>=transfersSep2026[id].slice(1).reduce((a,b)=>a+b,0));
+  }
+  for(const series of Object.values(decentralizedTaxes)){
+    assert.deepEqual(Object.keys(series).sort(),districts);
+    assert(Object.values(series).every(concepts=>Object.keys(concepts).length===4));
+  }
+  assert(Math.abs(Object.values(transfersSep2025).reduce((sum,r)=>sum+r[0],0)-3347475495296.2256)<70);
+  assert.equal(Object.values(purpose).reduce((sum,v)=>sum+v,0),dataset('project').prior.spending);
+  assert.equal(Object.values(closing2026PurposeMillions).reduce((sum,v)=>sum+v,0),dataset('additional-fiscal').closing2026.spendingMillions);
+  assert.equal(Object.keys(projects).length,129);
+  assert(Object.keys(projects).every(id=>districts.includes(id)));
+  assert.equal(projectLines,1320);
+  assert.equal(projectTotals[0],1936921348198);
+  for(const [i,total] of projectTotals.entries()){
+    for(const group of Object.values(projects)){
+      assert.equal(group.items.reduce((sum,item)=>sum+item[3][i],0),group.totals[i]);
+    }
+    assert.equal(Object.values(projects).reduce((sum,g)=>sum+g.totals[i],0)+
+        Object.values(projectUnallocated).reduce((sum,g)=>sum+g[i],0),total);
+  }
+});
