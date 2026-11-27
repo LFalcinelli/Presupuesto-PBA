@@ -182,3 +182,22 @@ t('Las obras y la comparación municipal reconcilian sus totales y coberturas',(
         Object.values(projectUnallocated).reduce((sum,g)=>sum+g[i],0),total);
   }
 });
+
+t('Una sola regla de población y ejecución por organismo conciliada',()=>{
+  const pop=dataset('population'),ids=dataset('municipios').districts.map(d=>d.id);
+  for(let y=2010;y<=2035;y++)assert(pop.province[y]>15e6,'provincia '+y);
+  for(const id of ids)for(let y=2022;y<=2027;y++)assert(pop.districts[id][y]>0,id+' '+y);
+  for(let y=2022;y<=2027;y++){
+    const sum=ids.reduce((s,id)=>s+pop.districts[id][y],0);
+    assert.equal(sum,pop.province[y],'suma de partidos '+y);
+  }
+  const fu=dataset('fiscal-update');
+  for(const id of ids)assert.equal(pop.districts[id][2026],fu.population2026[id]);
+  const ex=dataset('execution-sep-2026'),areas=dataset('areas');
+  assert.deepEqual(Object.keys(ex.organisms).sort(),areas.map(a=>a.id).sort());
+  const total=Object.values(ex.organisms).reduce((s,o)=>s+o.devengadoMillions,0);
+  assert(Math.abs(total+ex.legislatureMillions-ex.consolidatedMillions)<1,'48 organismos + Legislatura = consolidado');
+  assert(Math.abs(ex.consolidatedMillions*1e6-fu.september[2026].economic.total)<2e6,'consolidado = total devengado a septiembre');
+  assert(Math.abs(ex.ipcPampeana.janSep-fu.ipcRatios[9])<1e-5);
+  assert(Math.abs(dataset('execution-2026').priceRatio-ex.ipcPampeana.janJun)<1e-6);
+});

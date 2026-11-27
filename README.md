@@ -5,7 +5,7 @@ Sitio independiente de Gasto Público CABA, con identidad tipográfica de La Lib
 Dirección pública: [Gasto Público PBA](https://lfalcinelli.github.io/Presupuesto-PBA/).
 
 - `npm run dev`: vista previa en `http://127.0.0.1:8772/Presupuesto-PBA/`.
-- `npm run build`: sincroniza `assets/data.js` con `data/`. El sitio funciona también abriendo `index.html`, sin servidor ni servicios externos.
+- `npm run build`: sincroniza `a`assets/data.js`` con `data/`. El sitio funciona también abriendo `index.html`, sin servidor ni servicios externos.
 - `npm run build:pages`: prepara los archivos públicos en `dist/`. GitHub Actions valida los datos y publica esa carpeta desde `main`.
 - `npm test`: controles de reconciliación, cobertura y referencias.
 - `node tests/smoke.cjs`: recorrido visual con Playwright (375 y 1440 px, claro y oscuro); no corre en GitHub Actions.
@@ -19,12 +19,15 @@ Tipografía local [DM Sans](https://github.com/googlefonts/dm-fonts) bajo [SIL O
 ## Estructura (rediseño de noviembre de 2026)
 
 - **Inicio:** cifras del proyecto, flujo de recursos y gastos, y cuatro claves enlazadas.
-- **Presupuesto 2027:** resumen en cascada, composición en rectángulos (finalidad, tipo de gasto y organismo), variaciones reales frente al votado 2026 (en % y en pesos), recursos, presupuesto votado 2026 (Planilla A) con la ejecución del primer semestre según el informe provincial, y planillas.
+- **Proyecto 2027:** resumen en cascada, composición en rectángulos (finalidad, tipo de gasto y organismo), variaciones reales frente al votado 2026 (en % y en pesos), recursos y planillas.
+- **Cuentas 2026:** ejecución a septiembre (corte principal: finalidades, funciones, tipo de gasto, los 48 organismos frente a lo votado y recursos), el primer semestre como último corte con ingresos, presupuesto votado (Planilla A) con sus modificaciones, y deuda en términos reales. Las rutas anteriores (`#presupuesto?vista=v2026`, `avance`, `deuda`) redirigen acá.
 - **Mi municipio:** mapa con cinco indicadores (por habitante, total, variación real, coparticipación y consejos escolares), ranking de los 135 partidos, comparación con otro partido o el promedio, series y obras 2026 (Planilla H) y 2027.
 - **Historia:** cada serie en pesos de 2025, pesos de cada año, % del PBG o por habitante desde 2005; comparación entre dos años; composición en el tiempo (finalidades, tipo de gasto y recaudación 1984–2025); empleo público y salario medio real.
 
-Los gráficos están en ssets/charts.js (sin dependencias). Sin Node, scripts/pack-data.ps1 arma ssets/data.js; scripts/import-series.ps1 y scripts/import-planillas-2026.ps1 (con scripts/pdf-text.ps1) regeneran los conjuntos nuevos desde las fuentes de [FUENTES.md](FUENTES.md).
+Los gráficos están en `assets/charts.js` (sin dependencias). Sin Node, `scripts/pack-data.ps1` arma `assets/data.js`; scripts/import-series.ps1 y scripts/import-planillas-2026.ps1 (con scripts/pdf-text.ps1) regeneran los conjuntos nuevos desde las fuentes de [FUENTES.md](FUENTES.md).
 
 La actualización del 27 de noviembre incorpora el gasto devengado y la deuda a septiembre de 2026, las transferencias del mismo período a los 135 partidos comparadas con 2025, la Planilla H completa y más aperturas de las cuentas municipales. El saldo financiero se muestra hasta el primer semestre. La previsión de cierre anual se presenta por separado.
 
 Los nuevos datos se regeneran con `python scripts/import-budget2026.py /ruta/a/las/fuentes` y `python scripts/import-fiscal-update.py /ruta/a/las/fuentes`, después de preparar los datos base. El crédito inicial y la proyección de cierre 2026 se comparan con el proyecto usando el 21,4% de inflación promedio anual. Las comparaciones de ejecución usan IPC observado.
+
+Reglas comunes desde el 27/11 (tarde): todas las variaciones reales usan el **IPC Pampeana**; la población es una sola serie (`data/population.json`: INDEC base Censo 2022 desde 2022, proyección provincial antes), con la población de cada año en cada vista. `scripts/import-coherencia.ps1` regenera la población y la ejecución por organismo (ver [FUENTES.md](FUENTES.md)).

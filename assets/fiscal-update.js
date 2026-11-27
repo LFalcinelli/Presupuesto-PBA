@@ -11,6 +11,7 @@ const quarterLabels = {
 
 function changeLabel(value){
   if(value===null) return '<span class="small">Sin base</span>';
+  if(Math.abs(value)<0.05) return '<strong>sin cambio real</strong>';
   return '<strong class="'+(value<0?'red':value>0?'green':'')+'">'+signedPct(value)+'</strong>';
 }
 
@@ -38,8 +39,8 @@ function latestFiscal(){
   const transferTotal=geo.districts.reduce((sum,d)=>sum+d.current[0],0);
   return '<section class="section">'+brief('Actualizado al 27 de noviembre','Los nuevos datos de las cuentas bonaerenses','Los informes de septiembre permiten comparar el gasto y los fondos girados con el mismo período de 2025.')+
     '<div class="paths latest-fiscal">'+[
-      [budgetRoute('avance'),money(latest.total),'Gasto ejecutado a septiembre','Ver qué subió y qué bajó tras descontar la inflación.'],
-      [budgetRoute('deuda'),money(fiscalUpdate.debt.september.arsMillions*million),'Deuda provincial a septiembre','Ver en qué monedas se paga y con quién está contraída.'],
+      [accountsRoute('ejecucion'),money(latest.total),'Gasto ejecutado a septiembre','Ver qué subió y qué bajó tras descontar la inflación.'],
+      [accountsRoute('deuda'),money(fiscalUpdate.debt.september.arsMillions*million),'Deuda provincial a septiembre','Ver en qué monedas se paga y con quién está contraída.'],
       [route('municipio'),money(transferTotal),'Transferencias a los 135 municipios','Consultá tu partido y las obras previstas en el presupuesto 2026.']
     ].map(([href,amount,title,note])=>'<a class="panel story-link" href="'+href+'"><span class="metric">'+amount+'</span><h3>'+title+'</h3><p>'+note+'</p><span class="action">Explorar →</span></a>').join('')+
     '</div></section>';
@@ -96,16 +97,20 @@ function budgetAmendments(){
 }
 
 function provincialDebt(){
-  const d=fiscalUpdate.debt, sep=d.september, jun=d.june;
-  return '<section class="section">'+brief('Deuda pública · 30 de septiembre de 2026','¿Cuánto debe la Provincia?','Saldo pendiente de la deuda pública provincial al cierre de cada trimestre.')+
-    '<div class="metrics">'+card('Saldo en pesos',money(sep.arsMillions*million),signedPct(d.vsDecember2025.ars)+' en pesos corrientes frente a diciembre de 2025')+
-    card('Equivalente en dólares','USD&nbsp;'+digits(sep.usdMillions)+'&nbsp;millones',signedPct(d.vsDecember2025.usd)+' medido en dólares frente a diciembre de 2025')+
-    card('Saldo al 30 de junio',money(jun.arsMillions*million),'Equivalente a USD '+digits(jun.usdMillions)+' millones')+'</div>'+
-    '<div class="grid-two comparison"><article class="panel"><h3>¿En qué monedas se paga?</h3>'+percentBars(d.currency)+'</article>'+
-    '<article class="panel"><h3>¿Cómo se financió?</h3>'+percentBars(d.instrument)+'</article></div>'+
-    '<p class="small compact">Son saldos a una fecha. Para ver los intereses registrados como gasto, consultá <a href="'+budgetRoute('avance')+'">Avance 2026</a>. '+source('debtSeptember')+' · '+source('debtJune')+'</p></section>';
+  const d=fiscalUpdate.debt, sep=d.september, jun=d.june, ex=PBA_DATA['execution-sep-2026'];
+  const stock=sep.arsMillions*million, real=100*((1+d.vsDecember2025.ars/100)/ex.ipcPampeana.dec2025ToSep2026-1);
+  const income2026=budgetRefs[0].income, perPerson=stock/population(2026);
+  const interestShare=100*p.interestMillions*million/p.income;
+  return '<section class="section">'+brief('Deuda pública · 30 de septiembre de 2026','¿Cuánto debe la Provincia?','Saldo de la deuda pública provincial. Es un stock a una fecha: no es gasto del año.')+
+    '<div class="metrics four">'+card('Saldo de la deuda',money(stock),'USD '+digits(sep.usdMillions)+' millones al tipo de cambio de la fecha')+
+    card('Frente a diciembre de 2025',signedPct(real)+' real',signedPct(d.vsDecember2025.ars)+' en pesos corrientes; '+signedPct(d.vsDecember2025.usd)+' medida en dólares')+
+    card('Sobre los ingresos del año',formatShare(100*stock/income2026),'De los '+money(income2026)+' que el Ejecutivo estima recaudar en 2026')+
+    card('Por bonaerense','$ '+digits(perPerson),'Saldo dividido por la población 2026 (INDEC)')+'</div>'+
+    '<div class="grid-two comparison"><article class="panel"><h3>¿En qué monedas se paga?</h3>'+percentBars(d.currency)+'<p class="small compact no-bottom">Casi tres cuartos se pagan en dólares: el saldo en pesos sube o baja con el tipo de cambio.</p></article>'+
+    '<article class="panel"><h3>¿Con quién se contrajo?</h3>'+percentBars(d.instrument)+'</article></div>'+
+    '<article class="panel comparison"><h3>¿Cuánto cuesta en intereses?</h3><p>El Proyecto 2027 prevé <strong>'+money(p.interestMillions*million)+'</strong> de intereses: '+formatShare(interestShare)+' de los ingresos previstos. A septiembre de 2026 se devengaron '+money(fiscalUpdate.september[2026].economic.interest)+' en intereses. '+sectionLink(route('evolucion',{serie:'interest'}),'Ver la serie de intereses')+'</p></article>'+
+    '<p class="small compact">Saldo al 30 de junio: '+money(jun.arsMillions*million)+' (USD '+digits(jun.usdMillions)+' millones). La variación real usa el IPC Pampeana de diciembre de 2025 a septiembre de 2026 (+'+digits((ex.ipcPampeana.dec2025ToSep2026-1)*100,1)+'%). '+source('debtSeptember')+' · '+source('debtJune')+'</p></section>';
 }
-
 function districtInvestment(d){
   const district=originalBudget.projects[d.id];
   const list=rows=>'<ul class="work-list district-project-list">'+rows.map(([code,fund,name,credits,page,organism])=>
@@ -146,7 +151,7 @@ function municipalCloseDetails(){
   const data=fiscalUpdate.municipalClose;
   return '<div class="grid-two comparison"><article class="panel"><h3>Gasto e ingresos frente a 2024</h3><p class="small">Cambio real de los 135 municipios en conjunto según el informe provincial.</p>'+
     changeBars(data.changes)+'<p class="small compact no-bottom">'+source('municipalFinance','Informe · clasificación económica','#page=24')+'</p></article>'+
-    '<article class="panel"><h3>En qué se gastó en cada región</h3><p class="small">Proporción del gasto municipal total de cada región, 2025.</p>'+
+    '<article class="panel"><h3>Tres funciones del gasto municipal por región</h3><p class="small">Participación de cada función en el gasto municipal total de la región, 2025. Son tres funciones seleccionadas del informe: no suman 100%.</p>'+
     '<table><thead><tr><th scope="col">Función</th><th scope="col" class="num">Conurbano</th><th scope="col" class="num">Interior</th></tr></thead><tbody>'+
     data.purpose.map(([label,a,b])=>'<tr><th scope="row">'+label+'</th><td class="num">'+digits(a,1)+'%</td><td class="num">'+digits(b,1)+'%</td></tr>').join('')+
     '</tbody></table><p class="small compact no-bottom">'+source('municipalFinance','Informe · cuadros 3 y 4','#page=31')+'</p></article></div>'+

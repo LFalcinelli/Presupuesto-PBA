@@ -8,10 +8,13 @@ const deflator = PBA_DATA.deflator.index, employment = PBA_DATA.employment, taxH
 const main = document.querySelector('main');
 const dialog = document.querySelector('#detail');
 const content = document.querySelector('#detail-content');
-const sections = {inicio:'Inicio',presupuesto:'Presupuesto 2027',municipio:'Mi municipio',evolucion:'Historia',fuentes:'Fuentes'};
+const sections = {inicio:'Inicio',presupuesto:'Proyecto 2027',cuentas:'Cuentas 2026',municipio:'Mi municipio',evolucion:'Historia',fuentes:'Fuentes'};
 const sectionAlias = {provincia:'presupuesto'};
-const views = {resumen:'Resumen',gasto:'En qué se gasta',cambios:'Qué cambia',recursos:'De dónde sale',v2026:'Presupuesto 2026',deuda:'Deuda',anexos:'Planillas'};
-const viewAlias = {gastos:'gasto',ingresos:'recursos',avance:'v2026',2026:'v2026'};
+const views = {resumen:'Resumen',gasto:'En qué se gasta',cambios:'Qué cambia',recursos:'De dónde sale',anexos:'Planillas'};
+const viewAlias = {gastos:'gasto',ingresos:'recursos'};
+const accountViews = {ejecucion:'Ejecución',votado:'Presupuesto votado',deuda:'Deuda'};
+// Rutas anteriores de la sección Presupuesto que hoy viven en Cuentas 2026.
+const movedViews = {v2026:'ejecucion',avance:'ejecucion',2026:'ejecucion',deuda:'deuda'};
 const groups = {central:'Administración Central',organismos:'Organismos descentralizados',prevision:'Instituciones de previsión social'};
 const digits = (x,d=0) => formatNumber(x,d);
 const exact = x => formatMoney(x);
@@ -36,14 +39,17 @@ const budgetRefs = [
   {year:2026, spending:extraFiscal.closing2026.spendingMillions*million, income:extraFiscal.closing2026.incomeMillions*million, stage:'Proyección de cierre', page:82},
   {year:2027, spending:p.spending, income:p.income, stage:'Proyecto de ley', page:96}
 ];
-const population = year => { const pop=mplus.provincePopulation; return year===2022?(pop[2021]+pop[2023])/2:pop[year]; };
-const pop2025 = population(2025);
+// Una sola regla: desde 2022, estimaciones de INDEC (base Censo 2022); 2010–2021, proyección provincial.
+const popData = PBA_DATA.population;
+const population = year => popData.province[year];
+const districtPopulation = (id,year) => popData.districts[id]?.[year];
 const esc = x => String(x).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const normal = x => String(x).normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/[^\w ]/g,' ').toLowerCase().trim();
 const share = (x,base) => formatShare(100*x/base);
 const source = (key,text,anchor='') => '<a href="'+esc(sources[key][1]+anchor)+'" target="_blank" rel="noopener">'+esc(text||sources[key][0])+' ↗</a>';
 const route = (section, params={}) => '#'+section+(Object.keys(params).length?'?'+new URLSearchParams(params):'');
-const budgetRoute = (view,extra={}) => route('presupuesto',{vista:viewAlias[view]||view,...extra});
+const budgetRoute = (view,extra={}) => movedViews[view]?route('cuentas',{vista:movedViews[view],...extra}):route('presupuesto',{vista:viewAlias[view]||view,...extra});
+const accountsRoute = (view,extra={}) => route('cuentas',{vista:view,...extra});
 const sectionLink = (url,text,kind='') => '<a class="button '+kind+'" href="'+esc(url)+'">'+esc(text)+'</a>';
 const intro = (over,title,text) => '<div class="section-head"><p class="eyebrow">'+over+'</p><h1>'+title+'</h1><p class="lead">'+text+'</p></div>';
 const brief = (over,title,text) => '<div class="section-head"><p class="eyebrow">'+over+'</p><h2>'+title+'</h2><p class="muted">'+text+'</p></div>';
@@ -56,9 +62,11 @@ const bars = rows => '<div class="chart-list">'+rows.map(([name,value,base,tone,
 }).join('')+'</div>';
 
 function readRoute(){
-  const [raw,q] = location.hash.slice(1).split('?');
-  const id = sectionAlias[raw]||raw;
-  return {id:Object.hasOwn(sections,id)?id:'inicio',q:new URLSearchParams(q)};
+  const [raw,q] = location.hash.slice(1).split('#')[0].split('?');
+  let id = sectionAlias[raw]||raw;
+  const params=new URLSearchParams(q);
+  if(id==='presupuesto'&&movedViews[params.get('vista')]){id='cuentas';params.set('vista',movedViews[params.get('vista')]);}
+  return {id:Object.hasOwn(sections,id)?id:'inicio',q:params};
 }
 function choose(section, params){
   const hash=route(section,params);
@@ -68,11 +76,11 @@ const keepUpper=/^(ii|iii|iv|vi|vii|viii|ix|xi|xii|birf|bid|caf|ivc|opisu|ioma|a
 function pretty(label){
   let after=true;
   return label.replace(/\s+/g,' ').trim().toLocaleLowerCase('es-AR').split(' ').map(s=>{
-    const core=s.replace(/^[("¿]+|[).,:;"]+$/g,'');
+    const core=s.replace(/^[("¿“]+|[).,:;"”]+$/g,'');
     let out;
     if(keepUpper.test(core))out=s.toLocaleUpperCase('es-AR');
     else if(!after&&/^(de|del|la|las|los|el|y|a|en|e|o|u|con|por|para|al)$/.test(s))out=s;
-    else out=s.replace(/^([("¿]*)(.)/,(_,a,c)=>a+c.toLocaleUpperCase('es-AR'));
+    else out=s.replace(/^([("¿“]*)(.)/,(_,a,c)=>a+c.toLocaleUpperCase('es-AR'));
     after=/[.:\-–(]$/.test(s)||s==='-';
     return out;
   }).join(' ').replace(/\(([A-Za-z.]+)\)/g,(_,w)=>'('+w.toUpperCase()+')');
@@ -93,7 +101,7 @@ function home(q){
     ['Frente al votado 2026',signedPct(realChange(p.spending,p.prior.spending))+' real','Con una inflación promedio supuesta de '+inflationLabel+'. Mirá qué áreas suben y cuáles bajan.',budgetRoute('cambios')]
   ];
   return '<section class="hero"><div><span class="tag">Proyecto 2027 · enviado a la Legislatura</span><h1>Gasto Público PBA</h1><p>Seguí el presupuesto de la Provincia de Buenos Aires: de dónde salen los recursos, cómo se reparten y qué llega a tu municipio.</p><div class="actions">'+sectionLink(budgetRoute('resumen'),'Ver el Proyecto 2027','primary')+sectionLink('#municipio','Buscar mi municipio','secondary')+'</div></div>'+mapSvg(true)+'</section>'+
-    '<div class="metrics four">'+card('Gasto propuesto',money(p.spending),'Corriente y de capital · 2027')+card('Ingresos previstos',money(p.income),'Impuestos y otros recursos · 2027')+card('Déficit proyectado',money(balance),share(-balance,p.income)+' de los ingresos','red')+card('Por bonaerense','$ '+digits(p.spending/pop2025/1e6,2)+' millones','Gasto 2027 por habitante, al año')+'</div>'+
+    '<div class="metrics four">'+card('Gasto propuesto',money(p.spending),'Corriente y de capital · 2027')+card('Ingresos previstos',money(p.income),'Impuestos y otros recursos · 2027')+card('Déficit proyectado',money(balance),share(-balance,p.income)+' de los ingresos','red')+card('Por bonaerense','$ '+digits(p.spending/population(2027)/1e6,2)+' millones','Gasto 2027 por habitante, al año (población INDEC 2027)')+'</div>'+
     homeFlow(q)+
     '<section class="section">'+brief('Cuatro claves','Lo que hay que saber del proyecto','Cada dato lleva a su detalle.')+
     '<div class="keys">'+keys.map(([t,v,txt,url])=>'<a class="panel key-card" href="'+esc(url)+'"><span class="eyebrow">'+t+'</span><strong class="metric">'+v+'</strong><p>'+txt+'</p><span class="action">Ver detalle →</span></a>').join('')+'</div></section>'+latestFiscal()+
@@ -173,7 +181,7 @@ function changesView(q){
     '<p class="small">'+(metric==='pct'?'Variación real: cuánto cambia cada rubro descontando la inflación.':'Diferencia en pesos de 2026: cuánto dinero más o menos recibe cada rubro.')+(show.length<sorted.length?' Se muestran las 8 mayores subas y las 8 mayores bajas.':'')+'</p>'+
     diverging(show.map(r=>({id:r.id,label:r.label,value:r[metric],note:metric==='pct'?money(r.now)+' en 2027':signedPct(r.pct)+' real',href:r.href})),{format:metric==='pct'?signedPct:signedMoney,label:'Variación real 2027 frente a 2026 por '+changeGroups[groupBy].toLowerCase()})+
     (show.length<sorted.length?'<p class="compact"><a class="button" href="'+esc(budgetRoute('cambios',{agrupar:groupBy,medida:metric,todos:'1'}))+'">Ver los '+sorted.length+' '+changeGroups[groupBy].toLowerCase()+'</a></p>':'')+
-    '<p class="small compact no-bottom">Los organismos se emparejan por nombre y sus funciones pueden haber cambiado. Las finalidades 2026 provienen de la Planilla A del Presupuesto 2026. '+source('budget','Ley 15.557')+' · '+source('budget2026','Planillas consolidadas 2026')+' · <a href="#fuentes">Cómo se calcula</a></p></div>'+budgetPurposeComparison()+'</section>';
+    '<p class="small compact no-bottom">Los organismos se emparejan por nombre y sus funciones pueden haber cambiado. Las finalidades 2026 provienen de la Planilla A del Presupuesto 2026. '+source('budget','Ley 15.557')+' · '+source('budgetConsolidated','Planillas consolidadas 2026')+' · <a href="#fuentes">Cómo se calcula</a></p></div>'+budgetPurposeComparison()+'</section>';
 }
 function revenueView(){
   const tax=fiscal.taxes.recent, [total,...parts]=tax[2026];
@@ -197,27 +205,58 @@ function revenueView(){
     '<p class="small compact no-bottom">'+source('ipc','IPC Pampeana')+'</p></article></section>';
 }
 const view2026={function:'Por función',object:'Por tipo de gasto'};
-function budget2026View(q){
+function voted2026View(q){
   const mode=Object.hasOwn(view2026,q.get('mirada'))?q.get('mirada'):'function';
   const total=b26.rows.find(r=>r.code==='total').total;
   const finalColors={1:'var(--c0)',2:'var(--c3)',3:'var(--c1)',4:'var(--c2)',5:'var(--c4)'};
-  const fn=b26.rows.filter(r=>/^\d\.\d\.0$/.test(r.code)&&!/\.0\.0$/.test(r.code)).map(r=>({id:r.code,label:r.label,value:r.total,color:finalColors[r.code[0]]}));
+  const fn=b26.rows.filter(r=>/^\d\.\d\.0$/.test(r.code)&&!/\.0\.0$/.test(r.code)).map(r=>({id:r.code,label:pretty(r.label),value:r.total,color:finalColors[r.code[0]]}));
   const debt=b26.rows.find(r=>r.code==='5.0.0');if(!fn.some(r=>r.id.startsWith('5')))fn.push({id:'5.1.0',label:'Servicios de la deuda',value:debt.total,color:finalColors[5]});
   const totals=b26.rows.find(r=>r.code==='total');
   const obj=Object.entries(b26.objects).map(([k,label],i)=>({id:k,label,value:totals[k],color:chartPalette(i)}));
-  const a=PBA_DATA.advance;
-  return septemberSpending()+'<section class="section">'+brief('Ley 15.557','El presupuesto votado para 2026','La composición del gasto aprobado al inicio del año: '+money(total)+'.')+
+  return '<section class="section">'+brief('Ley 15.557','El presupuesto votado para 2026','La composición del gasto aprobado al inicio del año: '+money(total)+'.')+
     '<div class="panel">'+toggles('view-2026',view2026,mode,'Composición 2026')+
     (mode==='function'?'<ul class="chart-legend multi swatch">'+[['Administración gubernamental',1],['Seguridad y justicia',2],['Servicios sociales',3],['Servicios económicos',4],['Deuda',5]].map(([n,c])=>'<li style="--dot:'+finalColors[c]+'">'+n+'</li>').join('')+'</ul>':'')+
     treemap(mode==='function'?fn:obj,{total,format:money,label:'Presupuesto 2026 '+view2026[mode].toLowerCase(),height:narrow()?420:430})+
-    '<p class="small compact no-bottom">'+source('budget2026','Planilla A · finalidad, función y objeto del gasto')+'</p></div></section>'+
-    execution2026(q)+
-    '<section class="section grid-two"><article class="panel"><h3>Comparación nacional del semestre</h3><p class="small">La serie de Nación (APNF) para el mismo corte registra ingresos por '+money(a.income)+' y gastos por '+money(a.spending)+', con un resultado de '+money(a.balance)+'. Difiere levemente del informe provincial por adecuaciones metodológicas.</p>'+source('advance','Ejecución provincial · cuadro APNF')+'</article>'+
-    '<article class="panel"><h3>Proyección oficial del cierre 2026</h3>'+bars([['Ingresos estimados',budgetRefs[0].income,budgetRefs[0].spending,'income'],['Gasto estimado',budgetRefs[0].spending,budgetRefs[0].spending,'']])+
-    '<p class="small compact no-bottom">Déficit proyectado: <strong class="red">'+money(extraFiscal.closing2026.balanceMillions*million)+'</strong>. '+source('project','Cuadro 5 del Mensaje 2027','#page=82')+'</p></article></section>'+
-    '<p class="small compact">Planillas de 2026: '+source('budgetAnnexes','Anexas')+' · '+source('budgetConsolidated','Consolidadas')+' · '+source('budgetDistricts','Proyectos por partido')+'</p>'+budgetAmendments();
+    '<p class="small compact no-bottom">'+source('budgetConsolidated','Planilla A · finalidad, función y objeto del gasto')+' · '+source('budgetAnnexes','Planillas anexas')+' · '+source('budgetDistricts','Proyectos por partido')+'</p></div></section>'+budgetAmendments();
 }
-const execMetrics={pct:'Variación real %',amount:'Diferencia en pesos de 2026'};
+const execSorts={pct:'Mayor % ejecutado',low:'Menor % ejecutado',amount:'Mayor gasto'};
+function organismExecution(q){
+  const ex=PBA_DATA['execution-sep-2026'], sort=Object.hasOwn(execSorts,q.get('orden'))?q.get('orden'):'pct';
+  const rows=areas.filter(a=>priorAreas[a.id]&&ex.organisms[a.id]).map(a=>{const dev=ex.organisms[a.id].devengadoMillions*million;return {id:a.id,name:pretty(a.name),dev,base:priorAreas[a.id],pct:100*dev/priorAreas[a.id]};});
+  rows.sort((a,b)=>sort==='amount'?b.dev-a.dev:sort==='low'?a.pct-b.pct:b.pct-a.pct);
+  const all=q.get('todos')==='1', show=all?rows:rows.slice(0,12);
+  const totalDev=rows.reduce((s,r)=>s+r.dev,0), totalBase=rows.reduce((s,r)=>s+r.base,0);
+  const cap=Math.max(140,...show.map(r=>r.pct));
+  return '<section class="section" id="ejecucion-organismos">'+brief('Enero a septiembre · por organismo','¿Cuánto de lo votado ya se gastó?','Gasto devengado a septiembre frente al crédito votado al inicio de 2026. A fin de septiembre transcurrió el 75% del año: la marca muestra ese ritmo.')+
+    '<div class="metrics">'+card('Gasto de los 48 organismos',money(totalDev),'A septiembre, sin la Legislatura ('+money(ex.legislatureMillions*million)+')')+card('Frente a lo votado',formatShare(100*totalDev/totalBase),'De '+money(totalBase)+' votados para todo 2026')+card('Organismos por encima del 75%',String(rows.filter(r=>r.pct>75).length)+' de '+rows.length,'Gastaron más rápido que el paso del año')+'</div>'+
+    '<div class="panel section-tight">'+toggles('exec-sort',execSorts,sort,'Ordenar organismos')+
+    '<ol class="exec-list">'+show.map(r=>'<li><a href="'+esc(budgetRoute('gasto',{composicion:'who',area:r.id}))+'">'+esc(r.name)+'</a><span class="exec-track" aria-hidden="true"><span class="exec-bar'+(r.pct>100?' over':'')+'" style="width:'+Math.min(100,100*r.pct/cap).toFixed(2)+'%"></span><span class="exec-mark" style="left:'+(100*75/cap).toFixed(2)+'%"></span></span><strong>'+formatShare(r.pct)+'</strong><small>'+money(r.dev)+' de '+money(r.base)+'</small></li>').join('')+'</ol>'+
+    (all?'':'<p class="compact"><a class="button" href="'+esc(accountsRoute('ejecucion',{orden:sort,todos:'1',ir:'organismos'}))+'">Ver los '+rows.length+' organismos</a></p>')+
+    '<p class="small compact no-bottom">El crédito votado no incluye las ampliaciones del año: un organismo puede superar el 100% sin gastar de más (por ejemplo, el IPS recibió una ampliación por resolución). Poder Judicial reúne Administración de Justicia y Ministerio Público; Gobernación, Secretaría General, Unidad Gobernador y Jefatura de Asesores. '+source('cgp2026','Contaduría · ejecución a septiembre por organismo')+'</p></div></section>';
+}
+function revenueToSeptember(){
+  const tax=fiscal.taxes.recent, ratio=PBA_DATA['execution-sep-2026'].ipcPampeana.janSep, ron=extraFiscal.ronRecent;
+  const own=100*(tax[2026][0]/tax[2025][0]/ratio-1), nat=inflationAdjustedChange(ron[2026].totalMillions,ron[2025].totalMillions,ipcThrough(ron.month));
+  return '<section class="section">'+brief('Ingresos más recientes','¿Cómo vienen los recursos?','La Contaduría publica a septiembre sólo el gasto. Para los ingresos, los datos más recientes son la recaudación propia y los envíos de Nación.')+
+    '<div class="metrics">'+card('Impuestos provinciales · enero–'+monthName(tax.months),money(tax[2026][0]),signedPct(own)+' real frente a 2025',own<0?'red':'')+
+    card('Recursos de Nación · enero–'+monthName(ron.month),money(ron[2026].totalMillions*million),signedPct(nat)+' real frente a 2025',nat<0?'red':'')+
+    card('Gasto devengado · enero–septiembre',money(fiscalUpdate.september[2026].economic.total),signedPct(inflationAdjustedChange(fiscalUpdate.september[2026].economic.total,fiscalUpdate.september[2025].economic.total,ipcThrough(9)))+' real frente a 2025')+'</div>'+
+    '<p class="small compact no-bottom">IPC Pampeana del mismo período. '+sectionLink(budgetRoute('recursos'),'Ver el detalle por impuesto')+'</p></section>';
+}
+function executionView(q){
+  const a=PBA_DATA.advance;
+  return septemberSpending()+organismExecution(q)+revenueToSeptember()+execution2026(q)+
+    '<section class="section grid-two"><article class="panel"><h3>Proyección oficial del cierre 2026</h3>'+bars([['Ingresos estimados',budgetRefs[0].income,budgetRefs[0].spending,'income'],['Gasto estimado',budgetRefs[0].spending,budgetRefs[0].spending,'']])+
+    '<p class="small compact no-bottom">Déficit proyectado: <strong class="red">'+money(extraFiscal.closing2026.balanceMillions*million)+'</strong>. '+source('project','Cuadro 5 del Mensaje 2027','#page=82')+'</p></article>'+
+    '<article class="panel"><details class="income-details"><summary>Comparación con la serie nacional del semestre</summary><p class="small">La serie de Nación (APNF) para enero–junio registra ingresos por '+money(a.income)+' y gastos por '+money(a.spending)+', con un resultado de '+money(a.balance)+'. Difiere levemente del informe provincial por adecuaciones metodológicas.</p>'+source('advance','Ejecución provincial · cuadro APNF')+'</details></article></section>';
+}
+function accounts(q){
+  const view=Object.hasOwn(accountViews,q.get('vista'))?q.get('vista'):'ejecucion';
+  const titles={ejecucion:['Ejecución 2026','Qué se gastó y cuánto ingresó en 2026, con el último dato disponible de cada fuente.'],votado:['Presupuesto votado 2026','Lo que aprobó la Legislatura y lo que cambió durante el año.'],deuda:['Deuda provincial','Cuánto debe la Provincia, en qué moneda y cuánto pesa frente a sus ingresos.']}[view];
+  return intro('CUENTAS 2026',titles[0],titles[1])+
+    '<nav class="subnav" aria-label="Secciones de las cuentas 2026">'+Object.entries(accountViews).map(([v,label])=>'<a class="button" '+(v===view?'aria-current="page" ':'')+'href="'+accountsRoute(v)+'">'+label+'</a>').join('')+'</nav>'+
+    ({ejecucion:()=>executionView(q),votado:()=>voted2026View(q),deuda:provincialDebt}[view]());
+}const execMetrics={pct:'Variación real %',amount:'Diferencia en pesos de 2026'};
 function execution2026(q){
   const ex=PBA_DATA['execution-2026'], row=id=>ex.rows.find(r=>r.id===id), m=1e6;
   const metric=Object.hasOwn(execMetrics,q.get('medida26'))?q.get('medida26'):'pct';
@@ -228,7 +267,7 @@ function execution2026(q){
   const exp=list(['staff','benefits','municipalities','privateTransfers','services','consumption','interest','investment','capitalTransfers','financialInvestment']);
   const max=Math.max(...[...inc,...exp].map(r=>Math.abs(r.value)));
   const income=row('income'),spending=row('spending'),fin=row('financialResult'),prim=row('primaryResult');
-  return '<section class="section">'+brief('Enero–junio 2026','Qué se ejecutó en el primer semestre','Ingresos percibidos y gastos devengados, frente al mismo semestre de 2025 y descontando la inflación ('+digits((ex.priceRatio-1)*100,1)+'% entre ambos semestres).')+
+  return '<section class="section">'+brief('Enero–junio 2026 · último corte con ingresos','La cuenta completa del primer semestre','Es el corte más reciente que reúne ingresos, gastos y resultado. Frente al mismo semestre de 2025, descontando la inflación ('+digits((ex.priceRatio-1)*100,1)+'% entre ambos semestres).')+
     '<div class="metrics">'+card('Ingresos',money(income.h1_2026*m),signedPct(real(income))+' real frente a 2025')+card('Gastos',money(spending.h1_2026*m),signedPct(real(spending))+' real frente a 2025')+card('Resultado financiero',money(fin.h1_2026*m),'Primario: '+money(prim.h1_2026*m)+'. No es el resultado anual.','red')+'</div>'+
     '<div class="panel section-tight"><div class="flow-toolbar">'+toggles('exec-metric',execMetrics,metric,'Medida')+'</div>'+
     '<div class="grid-two"><div><h3 class="compact">Ingresos</h3>'+diverging(inc,{format:fmt,label:'Variación real de los ingresos, primer semestre 2026',max})+'</div><div><h3 class="compact">Gastos</h3>'+diverging(exp,{format:fmt,label:'Variación real de los gastos, primer semestre 2026',max})+'</div></div>'+
@@ -246,17 +285,15 @@ function annexes(){
 }
 function province(q){
   const raw=q.get('vista'), view=Object.hasOwn(views,viewAlias[raw]||raw)?(viewAlias[raw]||raw):'resumen';
-  return (view==='deuda'||view==='v2026'?intro('CUENTAS BONAERENSES',view==='deuda'?'Deuda provincial':'Presupuesto y ejecución 2026','Datos de la Provincia de Buenos Aires, con sus fechas y fuentes.'):
-    intro('PRESUPUESTO PROVINCIAL','Proyecto de Presupuesto 2027','Lo que el Ejecutivo pide gastar, de dónde saldría el dinero y qué cambia frente a lo votado para 2026.'))+
+  return intro('PRESUPUESTO PROVINCIAL','Proyecto de Presupuesto 2027','Lo que el Ejecutivo pide gastar, de dónde saldría el dinero y qué cambia frente a lo votado para 2026.')+
     '<nav class="subnav" aria-label="Secciones del presupuesto">'+Object.entries(views).map(([v,label])=>'<a class="button" '+(v===view?'aria-current="page" ':'')+'href="'+budgetRoute(v)+'">'+label+'</a>').join('')+'</nav>'+
-    ({resumen:summary,gasto:()=>spendView(q),cambios:()=>changesView(q),recursos:revenueView,v2026:()=>budget2026View(q),deuda:provincialDebt,anexos:annexes}[view]());
+    ({resumen:summary,gasto:()=>spendView(q),cambios:()=>changesView(q),recursos:revenueView,anexos:annexes}[view]());
 }
 
 // ---------- Mi municipio ----------
 const districtById=new Map(geo.districts.map(x=>[x.id,x]));
 const defaultDistrict=geo.districts.find(x=>x.name==='La Plata').id;
 const md=id=>mplus.districts[id];
-const muniPop=id=>md(id).pop2022;
 const currentMuniPop=id=>fiscalUpdate.population2026[id];
 const transfers26=id=>fiscalUpdate.transfersSep2026[id];
 const transfers25=id=>fiscalUpdate.transfersSep2025[id];
@@ -265,7 +302,7 @@ const muniIndicators={
   total:{label:'Transferencias totales',note:'Enero–septiembre 2026, pesos del período.',value:id=>transfers26(id)[0],format:money},
   real:{label:'Variación real',note:'Enero–septiembre 2026 frente a los mismos meses de 2025, descontando la inflación.',value:id=>inflationAdjustedChange(transfers26(id)[0],transfers25(id)[0],ipcThrough(9)),format:signedPct,diverging:true},
   copart:{label:'Coparticipación por habitante',note:'Coparticipación bruta enero–septiembre 2026 por habitante.',value:id=>transfers26(id)[1]/currentMuniPop(id),format:v=>'$ '+digits(v)},
-  schools:{label:'Consejos escolares',note:'Giros enero–julio 2026 por habitante.',value:id=>(fiscal.schools[id][2026]||0)/currentMuniPop(id),format:v=>'$ '+digits(v)}
+  schools:{label:'Consejos escolares',note:'Giros enero–julio 2026 por habitante. Es el último mes con datos en el catálogo; las transferencias llegan a septiembre.',value:id=>(fiscal.schools[id][2026]||0)/currentMuniPop(id),format:v=>'$ '+digits(v)}
 };
 let muniState={id:defaultDistrict,indicator:'pc',compare:''};
 function provinceAverage(indicator){
@@ -306,9 +343,9 @@ function rankedDistricts(indicator){
 function districtCopart(d){
   const amounts=fiscal.coparticipation[d.id], years=[];for(let y=2010;y<=2025;y++)years.push(y);
   const pc={},prov={};
-  for(const y of years){if(amounts[y]!==undefined)pc[y]=toReal(amounts[y],y)/muniPop(d.id);
-    const tot=geo.districts.reduce((s,x)=>s+(fiscal.coparticipation[x.id][y]||0),0);prov[y]=toReal(tot,y)/geo.districts.reduce((s,x)=>s+muniPop(x.id),0);}
-  return '<article class="panel"><h3>Coparticipación por habitante · '+esc(d.name)+'</h3><p class="small">Pesos de 2025 por habitante, 2010–2025. Se usa la población del Censo 2022 para toda la serie. La línea gris es el promedio provincial.</p>'+
+  for(const y of years){if(amounts[y]!==undefined){const pop=districtPopulation(d.id,y);if(pop)pc[y]=toReal(amounts[y],y)/pop;}
+    const tot=geo.districts.reduce((s,x)=>s+(fiscal.coparticipation[x.id][y]||0),0);prov[y]=toReal(tot,y)/population(y);}
+  return '<article class="panel"><h3>Coparticipación por habitante · '+esc(d.name)+'</h3><p class="small">Pesos de 2025 por habitante, 2010–2025, con la población de cada año. La línea gris es el promedio provincial.'+(d.id==='06218'||d.id==='06466'?' La proyección provincial no separa Chascomús y Lezama antes de 2022: esos años quedan sin dato.':'')+'</p>'+
     lineChart({years,series:[{name:d.name,values:pc},{name:'Promedio provincial',values:prov,color:'var(--muted)'}],format:v=>'$ '+digits(v),axisFormat:v=>digits(v/1000)+' mil',label:'Coparticipación bruta real por habitante de '+d.name,narrow:true})+
     '<p class="small no-bottom">'+source('muniCatalog','Serie de transferencias')+' · Deflactor empalmado (ver Fuentes).</p></article>';
 }
@@ -352,7 +389,7 @@ function updateDistrict(changeHash=false){
   const [total,copa,edu,dec]=transfers26(id), others=total-copa-edu-dec;
   document.querySelector('#district-info').innerHTML='<p class="eyebrow">Enero–septiembre 2026</p><h2>'+esc(d.name)+'</h2>'+
     '<div class="metrics two"><div class="mini"><span>Transferencias</span><strong title="'+esc(exact(total))+'">'+money(total)+'</strong></div><div class="mini"><span>Por habitante</span><strong>$ '+digits(pc)+'</strong><small>'+(pc>avg?'Por encima':'Por debajo')+' del promedio ($ '+digits(avg)+')</small></div>'+
-    '<div class="mini"><span>Frente a 2025</span><strong class="'+(realVar<0?'red':'green')+'">'+signedPct(realVar)+' real</strong></div><div class="mini"><span>'+esc(ind.label)+'</span><strong>'+pos+'.º de 135</strong></div></div>'+
+    '<div class="mini"><span>Frente a 2025</span><strong class="'+(Math.abs(realVar)<0.05?'':realVar<0?'red':'green')+'">'+(Math.abs(realVar)<0.05?'Sin cambio real':signedPct(realVar)+' real')+'</strong></div><div class="mini"><span>'+esc(ind.label)+'</span><strong>'+pos+'.º de 135</strong></div></div>'+
     treemap([{id:'copa',label:'Coparticipación',value:copa},{id:'edu',label:'Fondo Educativo',value:edu},{id:'dec',label:'Descentralización tributaria',value:dec},{id:'oth',label:'Otros fondos',value:Math.max(0,others)}],{total,format:money,label:'Composición de las transferencias a '+d.name,height:170})+
     '<p class="small compact no-bottom">Fondos girados por la Provincia. El cambio real se calcula contra los mismos meses de 2025, cuando recibió '+money(transfers25(id)[0])+'. '+source('transfersSep2026','Planilla 2026')+' · '+source('transfersSep2025','Planilla 2025')+'</p>';
   const showAll=document.querySelector('#district-ranking').dataset.all==='1';
@@ -411,7 +448,7 @@ function historyView(q){
     if(mode==='ratio'){const r=history.find(x=>x.year===y);return 100*r.balance/r.income;}
     if(mode==='nominal')return raw;
     if(mode==='pbg')return fiscal.pbg[y]?100*raw/fiscal.pbg[y]:undefined;
-    if(mode==='capita'){const pop=population(y)||(y>=2026?population(2025):undefined);return pop?toReal(raw,y)/pop:undefined;}
+    if(mode==='capita'){const pop=population(y);return pop?toReal(raw,y)/pop:undefined;}
     return priceLevel(y)?toReal(raw,y):undefined;
   };
   const values={};for(const y of years){const v=value(y);if(Number.isFinite(v))values[y]=v;}
@@ -477,23 +514,21 @@ function employmentSection(){
 function methodology(){
   const groupsOfSources={
     'Proyecto 2027':['project','projectRecord','presentation','areas','works'],
-    'Presupuesto y ejecución 2026':['budget','budget2026','budgetAnnexes','budgetConsolidated','execution2026','advance','cgp2026','cgp2025','cgpFunctions2026','cgpFunctions2025','amendment62','amendment22','amendment501','amendment529'],
+    'Cuentas 2026':['budget','budgetAnnexes','budgetConsolidated','execution2026','advance','cgp2026','cgp2025','cgpFunctions2026','cgpFunctions2025','amendment62','amendment22','amendment501','amendment529'],
     'Deuda provincial':['debtSeptember','debtJune'],
     'Series históricas':['history','functions','top','taxCatalog','taxTables','ron','ronOctober','employment','pbg','ipc','deflatorSplice','ioma'],
-    'Municipios':['transfers','transfersSep2026','transfersSep2025','populationEstimate','muniCatalog','muniMonthly','population','schoolCatalog','decentralizedTaxes','works2026','budgetDistricts','geo','municipalFinance','simco','bulletin','municipalDirectory']
+    'Municipios':['transfers','transfersSep2026','transfersSep2025','populationEstimate','muniCatalog','muniMonthly','population','schoolCatalog','decentralizedTaxes','budgetDistricts','geo','municipalFinance','simco','bulletin','municipalDirectory']
   };
   const texts={
     project:'PDF oficial de 286 páginas. Los totales exactos salen de los artículos 4° y 7° y el gasto por naturaleza económica de la Planilla 1. En el Cuadro 8 se usa la cifra tabulada de Administración Gubernamental ($11.005.273 millones), que concilia con el total redondeado.',
     projectRecord:'Ficha legislativa del proyecto provincial. El texto original reúne el Mensaje, el articulado y las planillas desde la página 131.',
     presentation:'Se usa para cotejar el resultado primario, los intereses y la composición económica.',
     budget:'Administración Central, organismos descentralizados e instituciones previsionales. La cifra votada corresponde al presupuesto inicial de todo el ejercicio.',
-    budget2026:'Planilla A del Presupuesto General 2026: finalidad, función y objeto del gasto del consolidado. Su total coincide con el votado de la Ley 15.557 ($43.021.244.867.935). Se extrae del PDF con el script del repositorio.',
-    works2026:'Planilla H del Presupuesto General 2026: proyectos por partido, con crédito inicial 2026 y previsiones para los años siguientes según la misma ley.',
     areas:'48 filas del artículo 5°, transcritas en el cuadro publicado por Diputados Bonaerenses. La suma coincide con el artículo 4°.',
     works:'Selección de filas revisadas en la Planilla 36 (perspectiva ambiental). Una obra compartida aparece en los partidos nombrados sin repartir su monto.',
     transfers:'Planillas mensuales de transferencias por partido. El mapa y el ranking comparan enero a septiembre de 2025 y de 2026.',
     muniMonthly:'Serie mensual de transferencias por partido y concepto del catálogo bonaerense. La serie histórica de coparticipación se arma con años completos.',
-    population:'Proyección de población 2010–2025. La serie municipal histórica de coparticipación usa población del Censo 2022. La serie histórica provincial usa las proyecciones, con 2022 interpolado.',
+    population:'Una sola regla de población en todo el sitio: desde 2022, estimaciones de INDEC (base Censo 2022); 2010–2021, esta proyección provincial (base Censo 2010). Las dos bases no se empalman: entre 2021 y 2022 cambia la fuente. La proyección no separa Chascomús y Lezama antes de 2022.',
     geo:'Polígonos de partidos de Georef (datos IGN), unidos a las planillas por nombre.',
     history:'Hoja Buenos Aires de la serie APNF 2005–2025. Recursos percibidos y gastos devengados, datos provisorios.',
     ipc:'Desde 2017, IPC general de la región Pampeana: cada monto anual se multiplica por IPC promedio 2025 / IPC promedio del año.',
@@ -514,13 +549,13 @@ function methodology(){
     ron:'Serie nacional 2003–2025 de recursos de origen nacional para Buenos Aires.',
     ronOctober:'Acumulado enero–octubre de 2025 y 2026, en pesos de cada período.',
     ioma:'Serie anual 2019–2024 de IOMA por tipo de erogación. IOMA tiene presupuesto propio.',
-    cgp2026:'Gasto devengado de la Administración Pública No Financiera acumulado a septiembre. El cuadro cubre gastos. El saldo financiero requiere ingresos del mismo corte.',
+    cgp2026:'Gasto devengado de la Administración Pública No Financiera acumulado a septiembre. El cuadro cubre gastos. El saldo financiero requiere ingresos del mismo corte. También se toman los cuadros de cada organismo (Tomo I) para comparar el gasto a septiembre con el crédito votado.',
     cgp2025:'Misma clasificación y corte. El cambio real usa el cociente entre los IPC promedio enero–septiembre de cada año, región Pampeana. Se utiliza el horizonte equivalente en recaudación y transferencias.',
     cgpFunctions2026:'Apertura del mismo gasto por finalidad y función. Las subfunciones ya están incluidas en la función principal.',
     cgpFunctions2025:'Misma apertura y corte de 2025. Las funciones se emparejan por su código.',
     budgetAnnexes:'Planillas que acompañan el texto de la Ley 15.557.',
-    budgetConsolidated:'PDF de las planillas consolidadas de la Ley 15.557. La comparación por finalidad usa la Planilla A.',
-    budgetDistricts:'Planilla completa. Las partidas por grupo concilian con el total general. «Varios Municipios» y «Provincia de Buenos Aires» se publican sin reparto territorial.',
+    budgetConsolidated:'PDF de las planillas consolidadas de la Ley 15.557. La Planilla A (finalidad, función y objeto del gasto) suma lo mismo que el votado ($43.021.244.867.935) y se extrae con el script del repositorio.',
+    budgetDistricts:'Planilla H completa: proyectos por partido con crédito inicial 2026 y previsiones para los años siguientes. Las partidas por grupo concilian con el total general. «Varios Municipios» y «Provincia de Buenos Aires» se publican sin reparto territorial.',
     amendment62:'Incremento de créditos de la Administración Provincial.',
     amendment22:'Ampliación de créditos financiada con saldos de ejercicios anteriores.',
     amendment501:'El importe mostrado corresponde al aumento de gastos del IPS del artículo 4°. El acto modifica otras partidas y recursos por separado.',
@@ -529,7 +564,7 @@ function methodology(){
     debtSeptember:'Saldos, instrumentos y distribución por moneda de pago al 30 de septiembre. La deuda pagadera en pesos incluye CER y deuda vinculada al dólar.',
     transfersSep2025:'Hoja Acumulado de enero a septiembre para los 135 partidos, base para la comparación real.',
     transfersSep2026:'Hoja Acumulado de enero a septiembre para los 135 partidos, con totales y apertura por concepto.',
-    populationEstimate:'Estimaciones de población por partido al 1° de julio de 2026. Se suman ambos sexos y se cruza el código con Georef.',
+    populationEstimate:'Estimaciones de población por partido y para la Provincia, 1° de julio de cada año desde 2022. Se suman ambos sexos. Se usan en el mapa (2026), en Inicio (2027) y en todas las series por habitante desde 2022.',
     decentralizedTaxes:'Cuatro conceptos del programa de descentralización tributaria para los 135 municipios, en 2024 y 2025. Cambio real con el IPC anual promedio de la región Pampeana.',
     simco:'Portal oficial de consulta de variables municipales. Cada serie tiene su propia definición y fecha de disponibilidad.'
   };
@@ -563,7 +598,7 @@ function render({focus=false, keepScroll=false}={}){
     if(a.getAttribute('href')==='#'+id)a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   });
-  main.innerHTML=({inicio:()=>home(q),presupuesto:()=>province(q),municipio:()=>municipality(q),evolucion:()=>historyView(q),fuentes:methodology})[id]();
+  main.innerHTML=({inicio:()=>home(q),presupuesto:()=>province(q),cuentas:()=>accounts(q),municipio:()=>municipality(q),evolucion:()=>historyView(q),fuentes:methodology})[id]();
   mountFlow();
   document.title=sections[id]+' · Gasto Público PBA';
   if(id==='municipio')updateDistrict();
@@ -571,6 +606,7 @@ function render({focus=false, keepScroll=false}={}){
   if(id==='presupuesto'&&q.has('area'))openArea(areas.find(x=>x.id===q.get('area')),true);
   if(!keepScroll)window.scrollTo({top:0,behavior:'instant'});
   if(!keepScroll&&id==='inicio'&&q.get('ir')==='flujo')document.querySelector('#flujo-fiscal').scrollIntoView();
+  if(!keepScroll&&id==='cuentas'&&q.get('ir')==='organismos')document.querySelector('#ejecucion-organismos')?.scrollIntoView();
   if(focus&&!dialog.open)main.focus({preventScroll:true});
 }
 function rerender(section,params,focusSelector){
@@ -610,8 +646,9 @@ main.addEventListener('click',e=>{
   if(d.spendView)rerender('presupuesto',{...q,vista:'gasto',composicion:d.spendView},'[data-spend-view="'+d.spendView+'"]');
   if(d.changeGroup)rerender('presupuesto',{...q,vista:'cambios',agrupar:d.changeGroup},'[data-change-group="'+d.changeGroup+'"]');
   if(d.changeMetric)rerender('presupuesto',{...q,vista:'cambios',medida:d.changeMetric},'[data-change-metric="'+d.changeMetric+'"]');
-  if(d.execMetric)rerender('presupuesto',{...q,vista:'v2026',medida26:d.execMetric},'[data-exec-metric="'+d.execMetric+'"]');
-  if(d.view2026)rerender('presupuesto',{...q,vista:'v2026',mirada:d.view2026},'[data-view-2026="'+d.view2026+'"]');
+  if(d.execMetric)rerender('cuentas',{...q,vista:'ejecucion',medida26:d.execMetric},'[data-exec-metric="'+d.execMetric+'"]');
+  if(d.execSort)rerender('cuentas',{...q,vista:'ejecucion',orden:d.execSort},'[data-exec-sort="'+d.execSort+'"]');
+  if(d.view2026)rerender('cuentas',{...q,vista:'votado',mirada:d.view2026},'[data-view-2026="'+d.view2026+'"]');
   if(d.historyMode)rerender('evolucion',{...q,modo:d.historyMode},'[data-history-mode="'+d.historyMode+'"]');
   if(d.historyComposition){choose('evolucion',{...q,composicion:d.historyComposition});document.querySelector('#composicion-historica').outerHTML=historyComposition(readRoute().q);document.querySelector('[data-history-composition="'+d.historyComposition+'"]')?.focus({preventScroll:true});}
   if(b.hasAttribute('data-ranking-all')){const list=document.querySelector('#district-ranking');list.dataset.all=list.dataset.all==='1'?'':'1';b.textContent=list.dataset.all?'Ver resumen':'Ver los 135';updateDistrict();}

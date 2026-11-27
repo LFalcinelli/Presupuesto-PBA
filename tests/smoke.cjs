@@ -46,7 +46,7 @@ const mainChart=page=>page.locator('section.panel .chart').first();
 
         // Presupuesto 2027
         await check(page,'#presupuesto');
-        assert.equal(await page.locator('.subnav a').count(),7);
+        assert.equal(await page.locator('.subnav a').count(),5);
         assert.equal(await page.locator('.waterfall rect').count(),6);
         await check(page,'#presupuesto?vista=gasto');
         assert.equal(await page.locator('.tm-tile').count(),5);
@@ -72,7 +72,14 @@ const mainChart=page=>page.locator('section.panel .chart').first();
         assert.match(await page.locator('main').innerText(),/12,94\s+billones/);
         assert.match(await page.locator('main').innerText(),/14,92\s+billones/);
         await check(page,'#provincia?vista=avance');
-        assert.match(await page.locator('main').innerText(),/Qué se ejecutó en el primer semestre/);
+        assert(page.url().includes('#provincia')||page.url().includes('#cuentas'));
+        assert.equal(await page.locator('.subnav a').count(),3);
+        assert.match(await page.locator('main').innerText(),/La cuenta completa del primer semestre/);
+        assert.equal(await page.locator('#ejecucion-organismos .exec-list li').count(),12);
+        await page.getByRole('button',{name:'Menor % ejecutado',exact:true}).click();
+        assert(page.url().includes('orden=low'));
+        await page.getByRole('link',{name:'Ver los 48 organismos'}).click();
+        assert.equal(await page.locator('#ejecucion-organismos .exec-list li').count(),48);
         assert.match(await page.locator('main').innerText(),/876\.057\s+millones/);
         assert.match(await page.locator('#gasto-septiembre').innerText(),/33,15\s+billones/);
         await page.getByText('Ver las funciones dentro de cada finalidad',{exact:true}).click();
@@ -83,6 +90,9 @@ const mainChart=page=>page.locator('section.panel .chart').first();
         await check(page,'#presupuesto?vista=deuda');
         assert.match(await page.locator('main').innerText(),/18,47\s+billones/);
         assert.match(await page.locator('main').innerText(),/72,4%/);
+        assert.match(await page.locator('main').innerText(),/−16% real/);
+        await check(page,'#cuentas?vista=votado');
+        assert.match(await page.locator('main').innerText(),/Resolución 501\/2026/);
         await check(page,'#presupuesto?vista=anexos');
         assert.match(await page.locator('main').innerText(),/531\.425/);
         assert.match(await page.getByRole('link',{name:'Abrir planillas'}).getAttribute('href'),/\.pdf#page=131$/);
@@ -130,7 +140,8 @@ const mainChart=page=>page.locator('section.panel .chart').first();
 
         // Fuentes
         await check(page,'#fuentes');
-        assert.equal(await page.locator('.source-list a').count(),Object.keys(require('../data/sources.json')).length);
+        // budget2026 y works2026 repiten las fichas de las planillas consolidadas y de la Planilla H.
+        assert.equal(await page.locator('.source-list a').count(),Object.keys(require('../data/sources.json')).filter(k=>!['budget2026','works2026'].includes(k)).length);
         assert.equal(await page.locator('.source-list p').filter({hasText:'undefined'}).count(),0);
       }
       assert.deepEqual(errors,[]);
