@@ -150,6 +150,29 @@ t('Los gastos de septiembre mantienen el corte, el total y la apertura de Contad
     }
   }
 });
+t('El esquema ahorro-inversión a septiembre concilia los saldos y las revisiones',()=>{
+  const {years,initial2025,supplement,organizations}=dataset('execution-september');
+  const current=years[2026].amounts, prior=years[2025].amounts;
+  assert.deepEqual(Object.keys(years),['2023','2024','2025','2026']);
+  assert.equal(current.income,32436458);
+  assert.equal(current.spending,33153891);
+  assert.equal(current.primaryResult,646491);
+  assert.equal(current.financialResult,-717433);
+  assert.equal(prior.interest,979885);
+  assert.equal(initial2025.interest,881523);
+  assert.equal(current.financialResult-dataset('execution-2026').rows.find(r=>r.id==='financialResult').h1_2026,158624);
+  assert.equal(Math.round(supplement.exactFinancial/1e6),current.financialResult);
+  assert(Math.abs(supplement.exactIncome-supplement.exactSpending-supplement.exactFinancial)<=1);
+  assert(supplement.construction+supplement.machines<current.investment*1e6);
+  for(const {amounts:a} of Object.values(years)){
+    assert(Math.abs(a.income-a.spending-a.financialResult)<=2);
+    assert(Math.abs(a.financialResult+a.interest-a.primaryResult)<=2);
+  }
+  assert.equal(organizations.length,57);
+  assert.equal(new Set(organizations.map(row=>row.code)).size,57);
+  assert.equal(organizations.find(row=>row.code==='84').total,8443059170000);
+  assert(organizations.every(row=>Math.abs(row.total-row.current-row.capital)<=10_000));
+});
 t('Las obras y la comparación municipal reconcilian sus totales y coberturas',()=>{
   const {purpose,projects,projectTotals,projectUnallocated,projectLines}=dataset('budget2026');
   const {transfersSep2025,transfersSep2026,population2026,closing2026PurposeMillions,decentralizedTaxes}=dataset('fiscal-update');

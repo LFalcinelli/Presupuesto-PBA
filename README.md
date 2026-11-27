@@ -20,13 +20,15 @@ Tipografía local [DM Sans](https://github.com/googlefonts/dm-fonts) bajo [SIL O
 
 - **Inicio:** cifras del proyecto, flujo de recursos y gastos, y cuatro claves enlazadas.
 - **Proyecto 2027:** resumen en cascada, composición en rectángulos (finalidad, tipo de gasto y organismo), variaciones reales frente al votado 2026 (en % y en pesos), recursos y planillas.
-- **Cuentas 2026:** ejecución a septiembre (corte principal: finalidades, funciones, tipo de gasto, los 48 organismos frente a lo votado y recursos), el primer semestre como último corte con ingresos, presupuesto votado (Planilla A) con sus modificaciones, y deuda en términos reales. Las rutas anteriores (`#presupuesto?vista=v2026`, `avance`, `deuda`) redirigen acá.
+- **Cuentas 2026:** ingresos, gasto y resultados a septiembre, con series 2023–2026, ejecución por organismo y el primer semestre por separado. Incluye presupuesto votado (Planilla A), modificaciones y deuda. Las rutas anteriores (`#presupuesto?vista=v2026`, `avance`, `deuda`) redirigen acá.
 - **Mi municipio:** mapa con cinco indicadores (por habitante, total, variación real, coparticipación y consejos escolares), ranking de los 135 partidos, comparación con otro partido o el promedio, series y obras 2026 (Planilla H) y 2027.
 - **Historia:** cada serie en pesos de 2025, pesos de cada año, % del PBG o por habitante desde 2005; comparación entre dos años; composición en el tiempo (finalidades, tipo de gasto y recaudación 1984–2025); empleo público y salario medio real.
 
 Los gráficos están en `assets/charts.js` (sin dependencias). Sin Node, `scripts/pack-data.ps1` arma `assets/data.js`; scripts/import-series.ps1 y scripts/import-planillas-2026.ps1 (con scripts/pdf-text.ps1) regeneran los conjuntos nuevos desde las fuentes de [FUENTES.md](FUENTES.md).
 
-La actualización del 27 de noviembre incorpora el gasto devengado y la deuda a septiembre de 2026, las transferencias del mismo período a los 135 partidos comparadas con 2025, la Planilla H completa y más aperturas de las cuentas municipales. El saldo financiero se muestra hasta el primer semestre. La previsión de cierre anual se presenta por separado.
+La ejecución a septiembre de 2026 reúne ingresos, gastos y resultados en el mismo corte. Incluye cuatro años a septiembre y fichas de los organismos de Contaduría. El semestre y la previsión de cierre anual conservan su propio período y fuente.
+
+Para regenerar ese corte, ejecutar `python scripts/import-execution-september.py /ruta/a/los/pdf /ruta/al/ipc-actualizado.csv /ruta/a/los/cuadros`. Los nombres y los enlaces de entrada están en [FUENTES.md](FUENTES.md).
 
 Los nuevos datos se regeneran con `python scripts/import-budget2026.py /ruta/a/las/fuentes` y `python scripts/import-fiscal-update.py /ruta/a/las/fuentes`, después de preparar los datos base. El crédito inicial y la proyección de cierre 2026 se comparan con el proyecto usando el 21,4% de inflación promedio anual. Las comparaciones de ejecución usan IPC observado.
 

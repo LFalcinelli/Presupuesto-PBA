@@ -237,15 +237,14 @@ function organismExecution(q){
 function revenueToSeptember(){
   const tax=fiscal.taxes.recent, ratio=PBA_DATA['execution-sep-2026'].ipcPampeana.janSep, ron=extraFiscal.ronRecent;
   const own=100*(tax[2026][0]/tax[2025][0]/ratio-1), nat=inflationAdjustedChange(ron[2026].totalMillions,ron[2025].totalMillions,ipcThrough(ron.month));
-  return '<section class="section">'+brief('Ingresos más recientes','¿Cómo vienen los recursos?','La Contaduría publica a septiembre sólo el gasto. Para los ingresos, los datos más recientes son la recaudación propia y los envíos de Nación.')+
-    '<div class="metrics">'+card('Impuestos provinciales · enero–'+monthName(tax.months),money(tax[2026][0]),signedPct(own)+' real frente a 2025',own<0?'red':'')+
-    card('Recursos de Nación · enero–'+monthName(ron.month),money(ron[2026].totalMillions*million),signedPct(nat)+' real frente a 2025',nat<0?'red':'')+
-    card('Gasto devengado · enero–septiembre',money(fiscalUpdate.september[2026].economic.total),signedPct(inflationAdjustedChange(fiscalUpdate.september[2026].economic.total,fiscalUpdate.september[2025].economic.total,ipcThrough(9)))+' real frente a 2025')+'</div>'+
+  return '<section class="section">'+brief('Otras fuentes de ingresos','Qué muestran las planillas de recaudación','Estas series tributarias tienen su propia cobertura y fecha de corte.')+
+    '<div class="grid-two">'+card('Impuestos provinciales · enero–'+monthName(tax.months),money(tax[2026][0]),signedPct(own)+' real frente a 2025',own<0?'red':'')+
+    card('Recursos de Nación · enero–'+monthName(ron.month),money(ron[2026].totalMillions*million),signedPct(nat)+' real frente a 2025',nat<0?'red':'')+'</div>'+
     '<p class="small compact no-bottom">IPC Pampeana del mismo período. '+sectionLink(budgetRoute('recursos'),'Ver el detalle por impuesto')+'</p></section>';
 }
 function executionView(q){
   const a=PBA_DATA.advance;
-  return septemberSpending()+organismExecution(q)+revenueToSeptember()+execution2026(q)+
+  return septemberAccounts()+septemberSpending()+organismExecution(q)+septemberOrganizations(q)+revenueToSeptember()+execution2026(q)+
     '<section class="section grid-two"><article class="panel"><h3>Proyección oficial del cierre 2026</h3>'+bars([['Ingresos estimados',budgetRefs[0].income,budgetRefs[0].spending,'income'],['Gasto estimado',budgetRefs[0].spending,budgetRefs[0].spending,'']])+
     '<p class="small compact no-bottom">Déficit proyectado: <strong class="red">'+money(extraFiscal.closing2026.balanceMillions*million)+'</strong>. '+source('project','Cuadro 5 del Mensaje 2027','#page=82')+'</p></article>'+
     '<article class="panel"><details class="income-details"><summary>Comparación con la serie nacional del semestre</summary><p class="small">La serie de Nación (APNF) para enero–junio registra ingresos por '+money(a.income)+' y gastos por '+money(a.spending)+', con un resultado de '+money(a.balance)+'. Difiere levemente del informe provincial por adecuaciones metodológicas.</p>'+source('advance','Ejecución provincial · cuadro APNF')+'</details></article></section>';
@@ -267,7 +266,7 @@ function execution2026(q){
   const exp=list(['staff','benefits','municipalities','privateTransfers','services','consumption','interest','investment','capitalTransfers','financialInvestment']);
   const max=Math.max(...[...inc,...exp].map(r=>Math.abs(r.value)));
   const income=row('income'),spending=row('spending'),fin=row('financialResult'),prim=row('primaryResult');
-  return '<section class="section">'+brief('Enero–junio 2026 · último corte con ingresos','La cuenta completa del primer semestre','Es el corte más reciente que reúne ingresos, gastos y resultado. Frente al mismo semestre de 2025, descontando la inflación ('+digits((ex.priceRatio-1)*100,1)+'% entre ambos semestres).')+
+  return '<section class="section">'+brief('Enero–junio 2026','La cuenta completa del primer semestre','El informe a junio, frente al mismo semestre de 2025 y descontando la inflación ('+digits((ex.priceRatio-1)*100,1)+'% entre ambos semestres).')+
     '<div class="metrics">'+card('Ingresos',money(income.h1_2026*m),signedPct(real(income))+' real frente a 2025')+card('Gastos',money(spending.h1_2026*m),signedPct(real(spending))+' real frente a 2025')+card('Resultado financiero',money(fin.h1_2026*m),'Primario: '+money(prim.h1_2026*m)+'. No es el resultado anual.','red')+'</div>'+
     '<div class="panel section-tight"><div class="flow-toolbar">'+toggles('exec-metric',execMetrics,metric,'Medida')+'</div>'+
     '<div class="grid-two"><div><h3 class="compact">Ingresos</h3>'+diverging(inc,{format:fmt,label:'Variación real de los ingresos, primer semestre 2026',max})+'</div><div><h3 class="compact">Gastos</h3>'+diverging(exp,{format:fmt,label:'Variación real de los gastos, primer semestre 2026',max})+'</div></div>'+
@@ -514,7 +513,7 @@ function employmentSection(){
 function methodology(){
   const groupsOfSources={
     'Proyecto 2027':['project','projectRecord','presentation','areas','works'],
-    'Cuentas 2026':['budget','budgetAnnexes','budgetConsolidated','execution2026','advance','cgp2026','cgp2025','cgpFunctions2026','cgpFunctions2025','amendment62','amendment22','amendment501','amendment529'],
+    'Cuentas 2026':['budget','budgetAnnexes','budgetConsolidated','executionQ32026','executionQ32025','executionQ32024','executionQ32023','lrfQ3','execution2026','advance','cgpIndex','cgpQuarter','cgp2026','cgp2025','cgpFunctions2026','cgpFunctions2025','amendment62','amendment22','amendment501','amendment529'],
     'Deuda provincial':['debtSeptember','debtJune'],
     'Series históricas':['history','functions','top','taxCatalog','taxTables','ron','ronOctober','employment','pbg','ipc','deflatorSplice','ioma'],
     'Municipios':['transfers','transfersSep2026','transfersSep2025','populationEstimate','muniCatalog','muniMonthly','population','schoolCatalog','decentralizedTaxes','budgetDistricts','geo','municipalFinance','simco','bulletin','municipalDirectory']
@@ -549,7 +548,7 @@ function methodology(){
     ron:'Serie nacional 2003–2025 de recursos de origen nacional para Buenos Aires.',
     ronOctober:'Acumulado enero–octubre de 2025 y 2026, en pesos de cada período.',
     ioma:'Serie anual 2019–2024 de IOMA por tipo de erogación. IOMA tiene presupuesto propio.',
-    cgp2026:'Gasto devengado de la Administración Pública No Financiera acumulado a septiembre. El cuadro cubre gastos. El saldo financiero requiere ingresos del mismo corte. También se toman los cuadros de cada organismo (Tomo I) para comparar el gasto a septiembre con el crédito votado.',
+    cgp2026:'Gastos devengados de la Administración Pública No Financiera acumulados a septiembre. La comparación contra el crédito votado usa los cuadros de cada organismo del Tomo I. Los ingresos y el saldo surgen del informe de Economía del mismo corte.',
     cgp2025:'Misma clasificación y corte. El cambio real usa el cociente entre los IPC promedio enero–septiembre de cada año, región Pampeana. Se utiliza el horizonte equivalente en recaudación y transferencias.',
     cgpFunctions2026:'Apertura del mismo gasto por finalidad y función. Las subfunciones ya están incluidas en la función principal.',
     cgpFunctions2025:'Misma apertura y corte de 2025. Las funciones se emparejan por su código.',
@@ -566,7 +565,14 @@ function methodology(){
     transfersSep2026:'Hoja Acumulado de enero a septiembre para los 135 partidos, con totales y apertura por concepto.',
     populationEstimate:'Estimaciones de población por partido y para la Provincia, 1° de julio de cada año desde 2022. Se suman ambos sexos. Se usan en el mapa (2026), en Inicio (2027) y en todas las series por habitante desde 2022.',
     decentralizedTaxes:'Cuatro conceptos del programa de descentralización tributaria para los 135 municipios, en 2024 y 2025. Cambio real con el IPC anual promedio de la región Pampeana.',
-    simco:'Portal oficial de consulta de variables municipales. Cada serie tiene su propia definición y fecha de disponibilidad.'
+    simco:'Portal oficial de consulta de variables municipales. Cada serie tiene su propia definición y fecha de disponibilidad.',
+    executionQ32026:'Esquema ahorro-inversión (p. 14), APNF. Se usa el corte provisorio de 2026 y la columna definitiva de 2025. La variación real usa promedios de enero–septiembre del IPC Pampeana. Para julio–septiembre se resta el semestre publicado al acumulado de nueve meses.',
+    executionQ32025:'Esquema ahorro-inversión (p. 16). Base de 2024. El informe 2026 revisa los intereses y el resultado primario de 2025, con el mismo resultado financiero.',
+    executionQ32024:'Esquema ahorro-inversión (p. 14), columna 2023. Las cifras totales de 2024 coinciden con la comparación del informe 2025.',
+    executionQ32023:'Informe del tercer trimestre. Se cotejan ingresos, gastos y resultados con la columna 2023 publicada en el informe siguiente.',
+    cgpIndex:'Índice de ejercicios de Contaduría, con cortes trimestrales y estados contables.',
+    cgpQuarter:'Tomo I al 30/09/2026. Las fichas de organismos muestran corriente y capital. Cada guía permite seleccionar finalidad, función, fuente e incisos. El menú separa los organismos fuera del consolidado.',
+    lrfQ3:'Planilla 1.4, columna Total APNF. Detalle de inversión directa, impuestos nacionales y transferencias devengadas. Los resultados coinciden con el informe trimestral tras redondear a millones.'
   };
   return intro('TRANSPARENCIA','Fuentes y metodología','Cada cifra tiene un documento de origen. Acá podés comprobar qué cubre y cómo se calculó.')+
     '<div class="grid-two"><article class="panel comparison"><h2 class="h3">Cómo se compara 2027 con 2026</h2><p>El monto nominal del proyecto se divide por '+digits(1+inflation,3)+' para expresarlo en pesos de 2026, con el supuesto de inflación promedio anual de '+inflationLabel+'. Luego se compara con el crédito inicial de la Ley 15.557. Los organismos se emparejan por nombre; las finalidades, por código.</p></article>'+
@@ -634,6 +640,11 @@ main.addEventListener('change',e=>{
   if(id==='district-indicator'){muniState.indicator=e.target.value;updateDistrict(true);}
   if(id==='district-compare-select'){muniState.compare=e.target.value;updateDistrict(true);document.querySelector('#district-compare-select')?.focus();}
   if(id==='area-group'){choose('presupuesto',areaParams(document.querySelector('#area-query'),e.target));updateAreas();}
+  if(id==='cgp-organization'){
+    choose('cuentas',{...q,vista:'ejecucion',organismo26:e.target.value});
+    document.querySelector('#organismos-septiembre').outerHTML=septemberOrganizations(readRoute().q);
+    document.querySelector('#cgp-organization').focus({preventScroll:true});
+  }
   if(id==='history-metric'){delete q.modo;delete q.desde;delete q.hasta;rerender('evolucion',{...q,serie:e.target.value},'#history-metric');}
   if(id==='history-from'||id==='history-to')rerender('evolucion',{...q,[id==='history-from'?'desde':'hasta']:e.target.value},'#'+id);
 });

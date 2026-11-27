@@ -114,6 +114,7 @@ h1, h2 { text-wrap: balance; }
   .comparison-table tbody th, .comparison-table tbody td { border: 0; padding: 0; }
   .comparison-table tbody td { text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: .8rem; }
   .comparison-table td::before { content: attr(data-column); display: block; color: var(--muted); font-weight: 650; font-size: .72rem; }
+  .q3-year-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Ejecución por organismo frente al crédito votado */
