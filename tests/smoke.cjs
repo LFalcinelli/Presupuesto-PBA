@@ -12,6 +12,16 @@ async function check(page, hash){
   await page.locator('h1').first().waitFor();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),hash+' con desborde');
 }
+async function checkListInset(page){
+  const list=page.locator('ul.panel.work-list').first();
+  assert(await list.evaluate(el=>{
+    const row=el.querySelector('li');
+    const left=row.firstElementChild.getBoundingClientRect().left-el.getBoundingClientRect().left;
+    const padding=parseFloat(getComputedStyle(row).paddingRight);
+    return left>=16&&padding>=16;
+  }));
+  return list;
+}
 const mainChart=page=>page.locator('section.panel .chart').first();
 (async()=>{
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||undefined});
@@ -64,7 +74,8 @@ const mainChart=page=>page.locator('section.panel .chart').first();
         await page.getByRole('button',{name:'Cerrar'}).click();
         await check(page,'#presupuesto?vista=cambios');
         assert.equal(await page.locator('.diverging li').count(),16);
-        assert.match(await page.locator('.metrics').innerText(),/\+12% real/);
+        assert.match(await page.locator('.metrics').innerText(),/\+12,6% real/);
+        assert.match(await page.locator('main').innerText(),/21,1%/);
         await page.getByRole('button',{name:'Finalidades',exact:true}).click();
         assert.equal(await page.locator('.diverging li').count(),5);
         await check(page,'#provincia?vista=ingresos');
@@ -74,7 +85,8 @@ const mainChart=page=>page.locator('section.panel .chart').first();
         await check(page,'#provincia?vista=avance');
         assert(page.url().includes('#provincia')||page.url().includes('#cuentas'));
         assert.equal(await page.locator('.subnav a').count(),3);
-        assert.match(await page.locator('main').innerText(),/La cuenta completa del primer semestre/);
+        const previousCuts=page.locator('.previous-cuts');
+        assert.equal(await previousCuts.getAttribute('open'),null);
         assert.equal(await page.locator('#ejecucion-organismos .exec-list li').count(),12);
         await page.getByRole('button',{name:'Menor % ejecutado',exact:true}).click();
         assert(page.url().includes('orden=low'));
@@ -88,27 +100,38 @@ const mainChart=page=>page.locator('section.panel .chart').first();
         assert(page.url().includes('organismo26=53'));
         assert.match(await page.locator('#organismos-septiembre').innerText(),/541\.183\s+millones/);
         assert.match(await page.getByRole('link',{name:/Ver cuadro económico/}).getAttribute('href'),/53_Econ2\.htm$/);
-        assert.match(await page.locator('main').innerText(),/876\.057\s+millones/);
+        await page.locator('#monthly-tax').selectOption('Automotores');
+        assert.equal(await page.locator('#recaudacion-mensual .diverging li').count(),9);
+        assert(page.url().includes('impuesto=Automotores'));
+        await previousCuts.locator('summary').click();
+        assert.match(await previousCuts.innerText(),/876\.057\s+millones/);
+        await previousCuts.getByRole('button',{name:'Diferencia en pesos de 2026',exact:true}).click();
+        assert(page.url().includes('medida26=amount'));
+        assert.notEqual(await previousCuts.getAttribute('open'),null);
         assert.match(await page.locator('#gasto-septiembre').innerText(),/33,15\s+billones/);
         await page.getByText('Ver las funciones dentro de cada finalidad',{exact:true}).click();
         assert.match(await page.locator('#gasto-septiembre').innerText(),/Vivienda y Urbanismo/);
         if(output)await page.locator('#gasto-septiembre').screenshot({path:path.join(output,`gasto-septiembre-${width}-${theme}.png`)});
-        await page.getByRole('button',{name:'Diferencia en pesos de 2026',exact:true}).click();
-        assert(page.url().includes('medida26=amount'));
         await check(page,'#presupuesto?vista=deuda');
         assert.match(await page.locator('main').innerText(),/18,47\s+billones/);
         assert.match(await page.locator('main').innerText(),/72,4%/);
         assert.match(await page.locator('main').innerText(),/−16% real/);
+        assert.match(await page.locator('#vencimientos-deuda').innerText(),/3,47\s+billones/);
+        assert.equal(await page.locator('#peso-deuda .chart circle').count(),6);
         await check(page,'#cuentas?vista=votado');
         assert.match(await page.locator('main').innerText(),/Resolución 501\/2026/);
+        const amendments=await checkListInset(page);
+        if(output)await amendments.screenshot({path:path.join(output,`modificaciones-${width}-${theme}.png`)});
         await check(page,'#presupuesto?vista=anexos');
         assert.match(await page.locator('main').innerText(),/531\.425/);
         assert.match(await page.getByRole('link',{name:'Abrir planillas'}).getAttribute('href'),/\.pdf#page=131$/);
+        const documents=await checkListInset(page);
+        if(output)await documents.screenshot({path:path.join(output,`planillas-${width}-${theme}.png`)});
 
         // Mi municipio
         await check(page,'#inicio');
         await page.getByRole('link',{name:'Buscar mi municipio'}).click();
-        await page.getByRole('heading',{name:'¿Qué llega a mi municipio?'}).waitFor();
+        await page.getByRole('heading',{level:1,name:'¿Qué llega a mi municipio?'}).waitFor();
         assert.equal(await page.locator('.map path').count(),135);
         assert.equal(await page.locator('#district-select option').count(),135);
         await page.getByRole('heading',{name:'La Plata',exact:true}).waitFor();

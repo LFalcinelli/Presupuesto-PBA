@@ -2,13 +2,13 @@
 // Display precision only; never round source data or values used in calculations.
 const numericFormatters=new Map();
 function formatNumber(value,digits=0){if(!numericFormatters.has(digits))numericFormatters.set(digits,new Intl.NumberFormat('es-AR',{minimumFractionDigits:digits,maximumFractionDigits:digits,roundingMode:'halfExpand'}));return numericFormatters.get(digits).format(value);}
-function formatPercent(value,{signed=false,unit=true}={}){
+function formatPercent(value,{signed=false,unit=true,precision}={}){
  if(!Number.isFinite(value))return 'Sin dato';
- const magnitude=Math.abs(value),digits=magnitude>=10?0:1;
+ const magnitude=Math.abs(value),digits=precision??(magnitude>=10?0:1);
  let number=formatNumber(magnitude,digits);
  // A value such as 9.96 rounds to 10; do not display an unnecessary ",0".
- if(number==='10,0')number='10';
- const sign=value<0?'−':signed&&value>0?'+':'';
+ if(precision===undefined&&number==='10,0')number='10';
+ const sign=magnitude<0.05?'':value<0?'−':signed&&value>0?'+':'';
  return sign+number+(unit?'%':'');
 }
 function formatPercentText(text){

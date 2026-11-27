@@ -30,6 +30,21 @@ function changeBars(rows){
     {format:signedPct,label:'Variaciones reales'});
 }
 
+const taxLabels=['Total de impuestos propios','Ingresos Brutos','Inmobiliario','Automotores','Sellos','Otros recursos tributarios'];
+
+function monthlyTax(q){
+  const monthly=fiscal.taxes.monthly;
+  const selected=Math.max(0,taxLabels.indexOf(q.get('impuesto')));
+  const changes=monthly.priceRatios.map((factor,i)=>[
+    monthName(i+1),inflationAdjustedChange(monthly[2026][i][selected],monthly[2025][i][selected],factor)
+  ]);
+  return '<article class="panel section-tight" id="recaudacion-mensual"><h3>Cómo cambió la recaudación mes a mes</h3>'+
+    '<p class="small">Cada mes de 2026 frente al mismo mes de 2025, descontando la inflación.</p>'+
+    '<label class="field">Qué querés ver<select id="monthly-tax">'+taxLabels.map((label,i)=>
+      '<option'+(i===selected?' selected':'')+'>'+label+'</option>').join('')+'</select></label><div class="compact">'+changeBars(changes)+'</div>'+
+    '<p class="small compact no-bottom">Cada comparación usa el IPC Pampeana de ese mes. '+source('taxTables','Planillas de recaudación')+' · '+source('ipc','IPC de INDEC')+'</p></article>';
+}
+
 function percentBars(rows){
   return '<ul class="fiscal-changes">'+rows.map(([name,value])=>'<li><div><span>'+esc(name)+'</span><strong>'+digits(value,1)+'%</strong></div>'+
     '<span class="track" aria-hidden="true"><span class="fill" style="width:'+value+'%"></span></span></li>').join('')+'</ul>';
@@ -175,16 +190,33 @@ function budgetAmendments(){
 function provincialDebt(){
   const d=fiscalUpdate.debt, sep=d.september, jun=d.june, ex=PBA_DATA['execution-sep-2026'];
   const stock=sep.arsMillions*million, real=100*((1+d.vsDecember2025.ars/100)/ex.ipcPampeana.dec2025ToSep2026-1);
-  const income2026=budgetRefs[0].income, perPerson=stock/population(2026);
+  const perPerson=stock/population(2026);
   const interestShare=100*p.interestMillions*million/p.income;
+  const years=Object.keys(d.incomeIndicators).map(Number);
+  const toPlot=Object.fromEntries(years.map(year=>[year,d.incomeIndicators[year][0]]));
+  const scale=Math.max(...d.maturitiesMillions.map(([,principal,interest])=>principal+interest));
+  const payments=d.maturitiesMillions.map(([year,principal,interest])=>{
+    const total=principal+interest;
+    return '<div><div class="bar-meta"><strong>'+year+'</strong><strong>'+money(total*million)+'</strong></div>'+
+      '<div class="track maturity-track" aria-hidden="true"><span style="width:'+(100*principal/scale)+'%"></span><span style="width:'+(100*interest/scale)+'%"></span></div>'+
+      '<div class="maturity-amounts small"><span>Capital '+money(principal*million)+'</span><span>Intereses '+money(interest*million)+'</span></div></div>';
+  }).join('');
   return '<section class="section">'+brief('Deuda pública · 30 de septiembre de 2026','¿Cuánto debe la Provincia?','Saldo de la deuda pública provincial. Es un stock a una fecha: no es gasto del año.')+
     '<div class="metrics four">'+card('Saldo de la deuda',money(stock),'USD '+digits(sep.usdMillions)+' millones al tipo de cambio de la fecha')+
     card('Frente a diciembre de 2025',signedPct(real)+' real',signedPct(d.vsDecember2025.ars)+' en pesos corrientes; '+signedPct(d.vsDecember2025.usd)+' medida en dólares')+
-    card('Sobre los ingresos del año',formatShare(100*stock/income2026),'De los '+money(income2026)+' que el Ejecutivo estima recaudar en 2026')+
+    card('Sobre los ingresos',digits(d.incomeIndicators[2026][0],1)+'%','Ingresos de los últimos 12 meses, según el informe de deuda')+
     card('Por bonaerense','$ '+digits(perPerson),'Saldo dividido por la población 2026 (INDEC)')+'</div>'+
     '<div class="grid-two comparison"><article class="panel"><h3>¿En qué monedas se paga?</h3>'+percentBars(d.currency)+'<p class="small compact no-bottom">Casi tres cuartos se pagan en dólares: el saldo en pesos sube o baja con el tipo de cambio.</p></article>'+
     '<article class="panel"><h3>¿Con quién se contrajo?</h3>'+percentBars(d.instrument)+'</article></div>'+
-    '<article class="panel comparison"><h3>¿Cuánto cuesta en intereses?</h3><p>El Proyecto 2027 prevé <strong>'+money(p.interestMillions*million)+'</strong> de intereses: '+formatShare(interestShare)+' de los ingresos previstos. A septiembre de 2026 se devengaron '+money(fiscalUpdate.september[2026].economic.interest)+' en intereses. '+sectionLink(route('evolucion',{serie:'interest'}),'Ver la serie de intereses')+'</p></article>'+
+    '<div class="grid-two section-tight"><article class="panel" id="vencimientos-deuda"><h3>Qué vence entre 2027 y 2030</h3><p class="small">Capital e intereses de la deuda registrada a septiembre de 2026.</p>'+
+    '<ul class="chart-legend multi swatch"><li style="--dot:var(--middle)">Capital</li><li style="--dot:var(--c2)">Intereses</li></ul>'+
+    '<div class="chart-list">'+payments+'</div><p class="small compact no-bottom">Pesos calculados con el tipo de cambio del 30/09/2026 y las últimas tasas variables pagadas. '+source('debtSeptember','Gráfico 5','#page=9')+'</p></article>'+
+    '<article class="panel" id="peso-deuda"><h3>Cómo cambió el peso de la deuda</h3><p class="small">Saldo como porcentaje de los ingresos. El punto de 2026 corresponde a septiembre y usa los últimos 12 meses.</p>'+
+    lineChart({years,series:[{name:'Deuda sobre ingresos',values:toPlot}],format:v=>digits(v,1)+'%',axisFormat:v=>digits(v)+'%',label:'Deuda sobre ingresos, 2021 a septiembre de 2026',narrow:narrow()})+
+    '<p class="small no-bottom">'+source('debtSeptember','Anexo de indicadores','#page=10')+'</p></article></div>'+
+    '<article class="panel comparison"><h3>¿Cuánto cuesta en intereses?</h3>'+
+    '<p>En los 12 meses hasta septiembre de 2026, los intereses pagados equivalieron al <strong>'+digits(d.incomeIndicators[2026][1],1)+'% de los ingresos</strong>. Para 2027, el proyecto prevé '+money(p.interestMillions*million)+', el '+formatShare(interestShare)+' de los ingresos proyectados.</p>'+
+    '<p class="small no-bottom">'+source('debtSeptember','Anexo de indicadores','#page=10')+' · '+source('project','Cuadro 5 del Mensaje','#page=82')+' · <a href="'+route('evolucion',{serie:'interest'})+'">Ver la serie de intereses devengados</a></p></article>'+
     '<p class="small compact">Saldo al 30 de junio: '+money(jun.arsMillions*million)+' (USD '+digits(jun.usdMillions)+' millones). La variación real usa el IPC Pampeana de diciembre de 2025 a septiembre de 2026 (+'+digits((ex.ipcPampeana.dec2025ToSep2026-1)*100,1)+'%). '+source('debtSeptember')+' · '+source('debtJune')+'</p></section>';
 }
 function districtInvestment(d){

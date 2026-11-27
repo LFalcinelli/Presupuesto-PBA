@@ -160,6 +160,15 @@ out = {
         'june': {'arsMillions': 17950608, 'usdMillions': 12112},
         'september': {'arsMillions': 18465135, 'usdMillions': 12172},
         'vsDecember2025': {'ars': 3.0, 'usd': -1.2},
+        # Informe a septiembre de 2026, PDF pp. 9–10: gráfico 5 y anexo.
+        'maturitiesMillions': [
+            [2027, 2202656, 1266693], [2028, 2486585, 975282],
+            [2029, 1471132, 760701], [2030, 1541493, 674058],
+        ],
+        'incomeIndicators': {
+            '2021': [55.2, 2.1], '2022': [51.3, 2.4], '2023': [103.5, 2.7],
+            '2024': [49.5, 2.9], '2025': [52.4, 3.5], '2026': [43.8, 4.3],
+        },
         'currency': [['Dólares pagaderos en dólares', 72.4], ['Pagadera en pesos (incluye CER y deuda vinculada al dólar)', 22.1],
                      ['Euros', 5.1], ['Otras monedas', 0.4]],
         'instrument': [['Bonos bajo ley internacional', 57.6], ['Bonos bajo ley local', 22.1],

@@ -103,9 +103,28 @@ h1, h2 { text-wrap: balance; }
 .comparison-table { min-width: 36rem; }
 .income-details h4 { margin: 1.4rem 0 .35rem; }
 .district-project-list li > div { min-width: 0; overflow-wrap: anywhere; }
+.panel.work-list > li { padding: 14px clamp(16px, 2.5vw, 28px); align-items: center; }
+.panel.work-list > li:last-child { border-bottom: 0; }
+.panel.work-list > li > :first-child { min-width: 0; }
+.source-list.work-list { display: block; }
+.source-list.work-list > li { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: baseline; }
+.source-list.work-list h3 { font-size: 1rem; letter-spacing: normal; margin-bottom: 0; }
+.previous-cuts { margin-top: clamp(30px, 5vw, 64px); }
+.previous-cuts > section { margin-top: 24px; }
+.glossary { display: grid; gap: 6px 20px; grid-template-columns: max-content 1fr; }
+.glossary dt { font-weight: 750; }
+.glossary dd { margin: 0; }
+.maturity-track { display: flex; }
+.maturity-track span:first-child { background: var(--middle); }
+.maturity-track span:last-child { background: var(--c2); }
+.maturity-amounts { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; }
 .skip:not(:focus) { opacity: 0; pointer-events: none; }
 
 @media (max-width: 560px) {
+  .panel.work-list > li { gap: 5px; }
+  .source-list.work-list > li { grid-template-columns: minmax(0, 1fr); }
+  .glossary { grid-template-columns: minmax(0, 1fr); }
+  .glossary dd { margin-bottom: 6px; }
   .comparison-table { display: block; min-width: 0; }
   .comparison-table thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
   .comparison-table tbody { display: block; }

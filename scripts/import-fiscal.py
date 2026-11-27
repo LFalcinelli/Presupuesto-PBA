@@ -70,7 +70,7 @@ for c, rec in enumerate(base_history, 1):
     assert parts['goods']>=0
     by_year[rec['year']] = {'purpose':lines,'economic':parts}
 
-def tax_period(sheet, stop):
+def tax_period(sheet, stop, *, by_month=False):
     # The publisher's workbooks label their units and include control totals.
     rows = list(sheet.values)
     units = next(r[1] for r in rows[:5] if isinstance(r[1],str) and 'DE PESOS' in r[1])
@@ -83,12 +83,17 @@ def tax_period(sheet, stop):
     total_col = header.index('RECAUDACIÓN PROVINCIAL')
     monthly = rows[rows.index(header)+2:][:stop]
     assert [r[2] for r in monthly] == list(range(1,stop+1))
-    cols = lambda selected: round(sum(Decimal(str(r[i] or 0)) for r in monthly for i in selected)*multiplier)
-    total, gross, property_tax, vehicles, stamp = [
-        cols(indices) for indices in ([total_col],[3],[property_col],vehicle_cols,[header.index('SELLOS')])
-    ]
-    assert total > gross > 0
-    return [total,gross,property_tax,vehicles,stamp,total-gross-property_tax-vehicles-stamp]
+    columns = ([total_col], [3], [property_col], vehicle_cols, [header.index('SELLOS')])
+
+    def amounts(period_rows):
+        total, gross, property_tax, vehicles, stamp = [
+            round(sum(Decimal(str(row[i] or 0)) for row in period_rows for i in indices) * multiplier)
+            for indices in columns
+        ]
+        assert total > gross > 0
+        return [total, gross, property_tax, vehicles, stamp, total-gross-property_tax-vehicles-stamp]
+
+    return [amounts([row]) for row in monthly] if by_month else amounts(monthly)
 
 
 tax_history = load_workbook(INPUT/'recaudacion-anual-oficial.xlsx', read_only=True, data_only=True)
@@ -96,6 +101,15 @@ tax_2026 = load_workbook(INPUT/'recaudacion-2026-oficial.xlsx', read_only=True, 
 tax_annual = {y:tax_period(tax_history[str(y)],12) for y in range(1999,2026)}
 assert 12e12 < tax_annual[2025][0] < 15e12
 
+tax_months = 9
+with (INPUT / 'ipc-actualizado.csv').open(encoding='latin-1') as file:
+    ipc = {int(row['Periodo']): float(row['Indice_IPC'].replace(',', '.'))
+           for row in csv.DictReader(file, delimiter=';') if row['Codigo'] == '0' and row['Region'] == 'Pampeana'}
+tax_monthly = {
+    '2025': tax_period(tax_history['2025'], tax_months, by_month=True),
+    '2026': tax_period(tax_2026, tax_months, by_month=True),
+    'priceRatios': [ipc[202600+m]/ipc[202500+m] for m in range(1, tax_months+1)],
+}
 
 geo_ids = {r['id'] for r in read('municipios')['districts']}
 muni = defaultdict(dict)
@@ -146,7 +160,8 @@ assert set(pbg_rows)==set(range(2004,2025))
 
 write('fiscal-series', {
     'execution':by_year,
-    'taxes':{'annual':tax_annual,'recent':{'months':9,'2025':tax_period(tax_history['2025'],9),'2026':tax_period(tax_2026,9)}},
+    'taxes':{'annual':tax_annual,'recent':{'months':tax_months,'2025':tax_period(tax_history['2025'],tax_months),
+                                         '2026':tax_period(tax_2026,tax_months)},'monthly':tax_monthly},
     'coparticipation':copar,
     'schools':school_amounts,
     'schoolMonths':school_months,

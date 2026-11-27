@@ -37,13 +37,13 @@ t('El flujo y la comparación real mantienen las bases de sus documentos',()=>{
   const prior=dataset('prior-areas'), p=dataset('project');
   assert.deepEqual(Object.keys(prior).sort(),dataset('areas').map(r=>r.id).sort());
   assert.equal(Object.values(prior).reduce((a,b)=>a+b,0),p.prior.spending);
-  assert.equal(inflation2027,.214);
+  assert.equal(inflation2027,.211);
   assert.equal(Math.round(p.spending/1e6),purpose.reduce((a,r)=>a+r.millions,0));
   assert.equal(p.spending,economic.reduce((a,r)=>a+Math.round(r.millions*1e6),0));
   for(const r of economic.filter(x=>x.children)){
     assert.equal(Math.round(r.millions*1e6),r.children.reduce((total,[,m])=>total+Math.round(m*1e6),0));
   }
-  assert.equal((100*(p.spending/(1+inflation2027)/p.prior.spending-1)).toFixed(1),'12.3');
+  assert.equal((100*(p.spending/(1+inflation2027)/p.prior.spending-1)).toFixed(1),'12.6');
 });
 t('Las referencias nuevas mantienen sus coberturas y valores de origen',()=>{
   const {closing2026,ipc2026,ronAnnual,ronRecent,ioma}=dataset('additional-fiscal');
@@ -69,6 +69,15 @@ t('Las nuevas series conservan unidades, cortes y cobertura',()=>{
   assert.equal(f.taxes.recent.months,9);
   assert.equal(f.taxes.recent[2026][0],12936287860835);
   assert.equal(f.taxes.annual[2025][0],13947322809570);
+  const {monthly,recent}=f.taxes;
+  assert.equal(monthly.priceRatios.length,recent.months);
+  assert(monthly.priceRatios.every(ratio=>ratio>1));
+  for(const year of [2025,2026]){
+    assert.equal(monthly[year].length,recent.months);
+    for(const [i,amount] of recent[year].entries()){
+      assert(Math.abs(monthly[year].reduce((total,month)=>total+month[i],0)-amount)<=18);
+    }
+  }
   assert.equal(Object.keys(f.taxes.annual).length,27);
   for(const [total,...parts] of [...Object.values(f.taxes.annual),f.taxes.recent[2025],f.taxes.recent[2026]]){
     assert.equal(parts.reduce((a,b)=>a+b,0),total);
@@ -83,6 +92,13 @@ t('Las nuevas series conservan unidades, cortes y cobertura',()=>{
     else assert(Math.abs(purpose.total-r.spending)<1.1e6);
     assert(economic.staff>economic.goods);
   }
+});
+t('Los vencimientos mantienen la apertura publicada de capital e intereses',()=>{
+  const {maturitiesMillions,incomeIndicators}=dataset('fiscal-update').debt;
+  assert.deepEqual(maturitiesMillions.map(([year,principal,interest])=>[year,principal+interest]),[
+    [2027,3469349],[2028,3461867],[2029,2231833],[2030,2215551]
+  ]);
+  assert.deepEqual(incomeIndicators[2026],[43.8,4.3]);
 });
 
 t('Las planillas 2026 cierran y coinciden con el votado',()=>{

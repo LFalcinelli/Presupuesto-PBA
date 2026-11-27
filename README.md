@@ -5,7 +5,7 @@ Sitio independiente de Gasto Público CABA, con identidad tipográfica de La Lib
 Dirección pública: [Gasto Público PBA](https://lfalcinelli.github.io/Presupuesto-PBA/).
 
 - `npm run dev`: vista previa en `http://127.0.0.1:8772/Presupuesto-PBA/`.
-- `npm run build`: sincroniza `a`assets/data.js`` con `data/`. El sitio funciona también abriendo `index.html`, sin servidor ni servicios externos.
+- `npm run build`: sincroniza `assets/data.js` con `data/`. El sitio funciona también abriendo `index.html`.
 - `npm run build:pages`: prepara los archivos públicos en `dist/`. GitHub Actions valida los datos y publica esa carpeta desde `main`.
 - `npm test`: controles de reconciliación, cobertura y referencias.
 - `node tests/smoke.cjs`: recorrido visual con Playwright (375 y 1440 px, claro y oscuro); no corre en GitHub Actions.
@@ -30,6 +30,6 @@ La ejecución a septiembre de 2026 reúne ingresos, gastos y resultados en el mi
 
 Para regenerar ese corte, ejecutar `python scripts/import-execution-september.py /ruta/a/los/pdf /ruta/al/ipc-actualizado.csv /ruta/a/los/cuadros`. Los nombres y los enlaces de entrada están en [FUENTES.md](FUENTES.md).
 
-Los nuevos datos se regeneran con `python scripts/import-budget2026.py /ruta/a/las/fuentes` y `python scripts/import-fiscal-update.py /ruta/a/las/fuentes`, después de preparar los datos base. El crédito inicial y la proyección de cierre 2026 se comparan con el proyecto usando el 21,4% de inflación promedio anual. Las comparaciones de ejecución usan IPC observado.
+Tras preparar los datos base, `import-budget2026.py` genera `budget2026.json` (Planilla H completa) y `import-fiscal-update.py` genera `fiscal-update.json` (Contaduría, deuda y finanzas municipales). `import-fiscal.py` genera la recaudación mensual de `fiscal-series.json`. El crédito inicial y la proyección de cierre 2026 se comparan con el proyecto usando el supuesto de inflación promedio anual de 21,1%. Las comparaciones de ejecución usan IPC observado.
 
 Reglas comunes desde el 27/11 (tarde): todas las variaciones reales usan el **IPC Pampeana**; la población es una sola serie (`data/population.json`: INDEC base Censo 2022 desde 2022, proyección provincial antes), con la población de cada año en cada vista. `scripts/import-coherencia.ps1` regenera la población y la ejecución por organismo (ver [FUENTES.md](FUENTES.md)).
