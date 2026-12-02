@@ -2,6 +2,7 @@
 
 const fiscalUpdate = PBA_DATA['fiscal-update'];
 const september = PBA_DATA['execution-september'];
+const municipalReport = PBA_DATA['municipal-report'];
 const originalBudget = PBA_DATA.budget2026;
 const inflationAdjustedChange = (amount, base, factor) => base > 0 ? 100 * (amount / base / factor - 1) : null;
 const ipcThrough = month => fiscalUpdate.ipcRatios[month];
@@ -255,18 +256,63 @@ function municipalInvestmentIntro(){
     ' bajo «Varios Municipios» y '+money(province)+' bajo «Provincia de Buenos Aires», sin reparto por partido. '+source('budgetDistricts','Planilla H completa')+'</p>';
 }
 
-function municipalCloseDetails(){
+const municipalBalanceShare = row => 100*row.balanceMillions/(row.spendingMillions+row.balanceMillions);
+const municipalShareLabel = value => digits(value,Math.abs(value)<0.1&&value!==0?2:1)+'%';
+
+function municipalHistory(q){
+  const rows=municipalReport.annual, years=rows.map(row=>row.year);
+  const views={
+    saldo:{title:'Resultado financiero',hint:'Diferencia entre ingresos y gastos, como porcentaje de los ingresos de cada año.',value:municipalBalanceShare,format:municipalShareLabel,page:35},
+    deficit:{title:'Cantidad de municipios con déficit',hint:'Cuántos municipios gastaron más de lo que ingresó en cada ejercicio.',value:row=>row.deficitDistricts,format:v=>digits(v),page:35},
+    gasto:{title:'Gasto total ajustado por inflación',hint:'Gasto en billones de pesos de 2025, con el redondeo del gráfico original.',value:row=>row.realSpendingBillions,format:v=>digits(v,1),page:45}
+  };
+  const key=Object.hasOwn(views,q.get('serieMunicipal'))?q.get('serieMunicipal'):'saldo';
+  const selected=views[key];
+  const values=Object.fromEntries(rows.map(row=>[row.year,selected.value(row)]));
+  return '<article class="panel" id="historia-municipal"><h3>Diez años de cuentas municipales</h3>'+
+    '<label class="field">Qué querés ver<select id="municipal-series">'+Object.entries(views).map(([id,view])=>
+      '<option value="'+id+'"'+(id===key?' selected':'')+'>'+view.title+'</option>').join('')+'</select></label>'+
+    '<p class="small compact">'+selected.hint+'</p>'+
+    lineChart({years,series:[{name:selected.title,values}],format:selected.format,label:selected.title+' · 2016–2025',narrow:narrow(),active:2025})+
+    '<details class="flow-fold"><summary>Ver la serie completa</summary><table><thead><tr><th scope="col">Año</th><th scope="col" class="num">'+selected.title+'</th></tr></thead><tbody>'+
+    rows.map(row=>'<tr><th scope="row">'+row.year+'</th><td class="num">'+selected.format(values[row.year])+'</td></tr>').join('')+
+    '</tbody></table></details><p class="small compact no-bottom">'+source('municipalFinance','Informe oficial','#page='+selected.page)+'</p></article>';
+}
+
+function municipalFunctionHistory(q){
+  const functions=municipalReport.functions, rows=municipalReport.annual;
+  const selected=functions.find(row=>row.id===q.get('funcionMunicipal'))||functions.find(row=>row.id==='health');
+  const values=Object.fromEntries(rows.map((row,i)=>[row.year,100*selected.annualMillions[i]/row.spendingMillions]));
+  return '<article class="panel" id="funcion-municipal"><h3>Cómo cambió el destino del gasto</h3>'+
+    '<label class="field">En qué se gasta<select id="municipal-function">'+functions.map(row=>
+      '<option value="'+row.id+'"'+(row===selected?' selected':'')+'>'+row.label+'</option>').join('')+'</select></label>'+
+    '<p class="small compact">Porcentaje del gasto total de los 135 municipios.</p>'+
+    lineChart({years:rows.map(r=>r.year),series:[{name:selected.label,values}],format:municipalShareLabel,
+      label:selected.label+' · participación en el gasto municipal',narrow:narrow(),active:2025})+
+    '<p class="compact"><strong>'+municipalShareLabel(values[2025])+'</strong> del gasto en 2025 · '+money(selected.annualMillions.at(-1)*million)+'</p>'+
+    '<details class="flow-fold"><summary>Ver la participación año a año</summary><table><thead><tr><th scope="col">Año</th><th scope="col" class="num">% del gasto total</th></tr></thead><tbody>'+
+    rows.map(row=>'<tr><th scope="row">'+row.year+'</th><td class="num">'+municipalShareLabel(values[row.year])+'</td></tr>').join('')+
+    '</tbody></table></details><p class="small compact no-bottom">'+source('municipalFinance','Anexo II','#page=58')+'</p></article>';
+}
+
+function municipalCloseDetails(q){
   const data=fiscalUpdate.municipalClose;
-  return '<div class="grid-two comparison"><article class="panel"><h3>Gasto e ingresos frente a 2024</h3><p class="small">Cambio real de los 135 municipios en conjunto según el informe provincial.</p>'+
+  const health=municipalReport.functions.find(r=>r.id==='health');
+  const [conurbano,interior]=health.regionsMillions.map((amount,i)=>municipalShareLabel(100*amount/municipalReport.regionTotalsMillions[i]));
+  const largestRates=municipalReport.rateShares.slice(0,2).reduce((sum,[,share])=>sum+share,0);
+  return '<div class="grid-two comparison">'+municipalHistory(q)+municipalFunctionHistory(q)+'</div>'+
+    '<div class="grid-two comparison"><article class="panel"><h3>Gasto e ingresos frente a 2024</h3><p class="small">Cambio real de los 135 municipios en conjunto según el informe provincial.</p>'+
     changeBars(data.changes)+'<p class="small compact no-bottom">'+source('municipalFinance','Informe · clasificación económica','#page=24')+'</p></article>'+
-    '<article class="panel"><h3>Tres funciones del gasto municipal por región</h3><p class="small">Participación de cada función en el gasto municipal total de la región, 2025. Son tres funciones seleccionadas del informe: no suman 100%.</p>'+
-    '<table><thead><tr><th scope="col">Función</th><th scope="col" class="num">Conurbano</th><th scope="col" class="num">Interior</th></tr></thead><tbody>'+
-    data.purpose.map(([label,a,b])=>'<tr><th scope="row">'+label+'</th><td class="num">'+digits(a,1)+'%</td><td class="num">'+digits(b,1)+'%</td></tr>').join('')+
-    '</tbody></table><p class="small compact no-bottom">'+source('municipalFinance','Informe · cuadros 3 y 4','#page=31')+'</p></article></div>'+
-    '<div class="grid-two comparison"><article class="panel"><h3>Cuántos municipios cerraron en rojo</h3>'+
-    percentBars([['2024 · '+data.deficitDistricts2024+' de 135 municipios',100*data.deficitDistricts2024/135],
-      ['2025 · '+composition.municipalClose2025.deficitDistricts+' de 135 municipios',100*composition.municipalClose2025.deficitDistricts/135]])+
-    '<p class="small compact no-bottom">'+source('municipalFinance','Informe · resultados fiscales','#page=36')+'</p></article>'+
+    '<article class="panel"><h3>En qué gastan el conurbano y el interior</h3><p>Salud representó <strong>'+conurbano+'</strong> del gasto municipal en el conurbano y <strong>'+interior+'</strong> en el interior en 2025.</p>'+
+    '<details class="flow-fold"><summary>Ver todas las funciones</summary><p class="small">Participación en el gasto total de cada región. Las filas con sangría integran Servicios sociales.</p>'+
+    '<table class="municipal-regions"><thead><tr><th scope="col">Función</th><th scope="col" class="num">Conurbano</th><th scope="col" class="num">Interior</th></tr></thead><tbody>'+
+    municipalReport.functions.map(row=>'<tr'+(row.withinSocial?' class="social-function"':'')+'><th scope="row">'+row.label+'</th>'+
+      row.regionsMillions.map((amount,i)=>'<td class="num" title="'+esc(money(amount*million))+'">'+
+      municipalShareLabel(100*amount/municipalReport.regionTotalsMillions[i])+'</td>').join('')+'</tr>').join('')+
+    '</tbody></table></details><p class="small compact no-bottom">'+source('municipalFinance','Cuadros 3 y 4','#page=31')+'</p></article></div>'+
+    '<div class="grid-two comparison"><article class="panel"><h3>Qué tasas y derechos más recaudan</h3>'+
+    '<p class="small">Seguridad e Higiene y Alumbrado, Barrido y Limpieza concentraron el '+largestRates+'% de la recaudación por tasas y derechos en 2025. Porcentajes redondeados.</p>'+
+    percentBars(municipalReport.rateShares)+'<p class="small compact no-bottom">'+source('municipalFinance','Gráfico 6','#page=19')+'</p></article>'+
     '<article class="panel"><h3>Deuda registrada de los municipios</h3><p class="metric moneyline">'+money(data.debtMillions*million)+'</p>'+
     '<p class="muted">'+signedPct(data.debtRealChange)+' real frente a 2024. El '+digits(data.debtProvincialShare,1)+'% corresponde a organismos provinciales. El informe trata por separado las obligaciones pendientes de pago a corto plazo.</p>'+
     '<p class="small no-bottom">'+source('municipalFinance','Informe · endeudamiento','#page=32')+'</p></article></div>'+

@@ -100,6 +100,22 @@ t('Los vencimientos mantienen la apertura publicada de capital e intereses',()=>
   ]);
   assert.deepEqual(incomeIndicators[2026],[43.8,4.3]);
 });
+t('El informe municipal mantiene los cierres y la apertura de gastos de los 135 partidos',()=>{
+  const {annual,functions,regionTotalsMillions,rateShares}=dataset('municipal-report');
+  const close=dataset('composition').municipalClose2025;
+  assert.deepEqual(annual.map(r=>r.year),Array.from({length:10},(_,i)=>2016+i));
+  assert.equal(annual.at(-1).balanceMillions,close.balanceMillions);
+  assert.equal(annual.at(-1).deficitDistricts,100);
+  assert.equal(annual.at(-2).deficitDistricts,33);
+  assert.equal(annual.at(-2).balanceMillions,628812);
+  assert.equal(Math.max(...annual.map(row=>row.realSpendingBillions)),13.1);
+  assert.equal(regionTotalsMillions.reduce((a,b)=>a+b,0),annual.at(-1).spendingMillions);
+  for(const row of functions){
+    assert.equal(row.annualMillions.length,annual.length);
+    assert(Math.abs(row.regionsMillions.reduce((a,b)=>a+b,0)-row.annualMillions.at(-1))<=2);
+  }
+  assert.equal(rateShares.reduce((total,[,value])=>total+value,0),100);
+});
 
 t('Las planillas 2026 cierran y coinciden con el votado',()=>{
   const b=dataset('budget-2026'),p=dataset('project');

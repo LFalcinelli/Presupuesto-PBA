@@ -59,7 +59,8 @@ function lineChart({years,series,format,axisFormat=format,label,active,narrow=fa
   let svg='<svg class="chart" viewBox="0 0 '+width+' '+h+'" role="img" aria-label="'+chartEsc(label)+'">';
   svg+=ticks.map(t=>'<line class="grid'+(t===0?' zero':'')+'" x1="'+left+'" x2="'+(width-right)+'" y1="'+y(t)+'" y2="'+y(t)+'"/><text x="'+(left-8)+'" y="'+(y(t)+4)+'" text-anchor="end">'+chartEsc(axisFormat(t))+'</text>').join('');
   const lastIdx=years.length-1;
-  svg+=years.map((yr,i)=>((i%every===0&&(lastIdx-i>=every/2||i===lastIdx))||i===lastIdx)?'<text x="'+x(i)+'" y="'+(h-10)+'" text-anchor="middle"'+(yr===active?' class="stage-year"':'')+'>'+yr+'</text>':'').join('');
+  const showYear=i=>i===0||i===lastIdx||(i%every===0&&lastIdx-i>=every/2&&x(lastIdx)-x(i)>=34);
+  svg+=years.map((yr,i)=>showYear(i)?'<text x="'+x(i)+'" y="'+(h-10)+'" text-anchor="middle"'+(yr===active?' class="stage-year"':'')+'>'+yr+'</text>':'').join('');
   series.forEach((s,si)=>{
     const color=s.color||chartPalette(si);
     const segments=[];let cur=[],dashed=[];

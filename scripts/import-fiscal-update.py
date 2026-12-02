@@ -175,10 +175,8 @@ out = {
                        ['Organismos multilaterales', 19.2], ['Otros préstamos', 1.0]],
     },
     'municipalClose': {
-        'deficitDistricts2024': 33, 'surplusDistricts2024': 102,
         'changes': [['Recursos corrientes', 7], ['Recursos propios corrientes', 14],
                     ['Gasto total', 19], ['Gasto en personal', 19], ['Gasto de capital', 49]],
-        'purpose': [['Salud', 16.7, 28.8], ['Administración gubernamental', 20.9, 16.8], ['Seguridad', 6.5, 5.2]],
         'debtMillions': 40812, 'debtRealChange': -26, 'debtProvincialShare': 66.1,
     },
 }

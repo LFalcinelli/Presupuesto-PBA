@@ -151,6 +151,21 @@ const mainChart=page=>page.locator('section.panel .chart').first();
         assert.equal(await page.locator('#district-indicator').inputValue(),'real');
         await page.locator('#district-compare-select').selectOption({label:'La Plata'});
         assert.match(await page.locator('#district-compare').innerText(),/La Plata/);
+        await page.getByRole('link',{name:'Ver las cuentas de los 135 municipios'}).click();
+        const municipalAccounts=page.locator('#municipal-accounts');
+        assert.match(await municipalAccounts.innerText(),/213\.059\s+millones/);
+        assert.match(await municipalAccounts.innerText(),/28,8%/);
+        assert.equal(await page.locator('#historia-municipal .chart circle').count(),10);
+        await page.locator('#municipal-series').selectOption('deficit');
+        await page.locator('#municipal-function').selectOption('waste');
+        assert.match(await page.locator('#funcion-municipal').innerText(),/11,2% del gasto en 2025/);
+        await page.getByText('Ver todas las funciones',{exact:true}).click();
+        assert.equal(await page.locator('.municipal-regions tbody tr').count(),13);
+        if(output)await municipalAccounts.screenshot({path:path.join(output,`cuentas-municipales-${width}-${theme}.png`)});
+        await page.reload();
+        assert.equal(await page.locator('#municipal-series').inputValue(),'deficit');
+        assert.equal(await page.locator('#municipal-function').inputValue(),'waste');
+        assert.equal(await page.locator('#district-select').inputValue(),'06056');
 
         // Historia
         await check(page,'#evolucion');

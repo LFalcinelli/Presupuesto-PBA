@@ -114,6 +114,7 @@ h1, h2 { text-wrap: balance; }
 .glossary { display: grid; gap: 6px 20px; grid-template-columns: max-content 1fr; }
 .glossary dt { font-weight: 750; }
 .glossary dd { margin: 0; }
+.municipal-regions .social-function th { padding-inline-start: 1rem; font-weight: 600; }
 .maturity-track { display: flex; }
 .maturity-track span:first-child { background: var(--middle); }
 .maturity-track span:last-child { background: var(--c2); }

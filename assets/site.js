@@ -328,6 +328,7 @@ function municipality(q){
   muniState={id:districtById.has(q.get('partido'))?q.get('partido'):defaultDistrict,indicator:Object.hasOwn(muniIndicators,q.get('indicador'))?q.get('indicador'):'pc',compare:districtById.has(q.get('comparar'))?q.get('comparar'):''};
   const options=sel=>geo.districts.map(d=>'<option value="'+d.id+'"'+(d.id===sel?' selected':'')+'>'+esc(d.name)+'</option>').join('');
   return intro('MAPA BONAERENSE','¿Qué llega a mi municipio?','Elegí uno de los 135 partidos y un indicador. Por habitante se compara mejor: los partidos grandes reciben más en total.')+
+    '<div class="actions"><a class="button" id="municipal-accounts-link" href="'+esc(route('municipio',{...Object.fromEntries(q),ir:'cuentas'}))+'">Ver las cuentas de los 135 municipios</a></div>'+
     '<div class="area-controls"><label class="field grow">Elegí tu municipio<select id="district-select">'+options(muniState.id)+'</select></label>'+
     '<label class="field grow">Qué mostrar en el mapa<select id="district-indicator">'+Object.entries(muniIndicators).map(([k,v])=>'<option value="'+k+'"'+(k===muniState.indicator?' selected':'')+'>'+v.label+'</option>').join('')+'</select></label></div>'+
     '<div class="map-grid"><div class="panel map-panel"><p class="eyebrow" id="map-title"></p>'+mapSvg()+
@@ -336,16 +337,21 @@ function municipality(q){
     '<article class="panel" id="district-compare"></article></section>'+
     '<section class="section">'+brief('Datos de cada partido','Coparticipación, consejos escolares y tributos','Series del catálogo de datos abiertos de la Provincia.')+'<div class="grid-two fiscal-district" id="district-fiscal"></div><div id="district-decentralized"></div></section>'+
     '<section class="section">'+brief('Obras','Obras provinciales en el partido','Proyectos del Presupuesto 2026 (Planilla H) con su previsión para 2027, y una selección ambiental del Proyecto 2027.')+'<div class="panel" id="district-works"></div></section>'+
-    municipalFinances();
+    municipalFinances(q);
 }
-function municipalFinances(){
+function municipalFinances(q){
   const f=composition.municipalClose2025;
   const income=(f.ownCurrentMillions+f.otherCurrentMillions+f.capitalIncomeMillions)*million;
   const result=f.balanceMillions*million, spending=income-result;
-  return '<section class="section">'+brief('CIERRE 2025','Las cuentas de los 135 municipios en conjunto','Ingresos y gastos de las administraciones municipales bonaerenses, según el informe provincial.')+
-    '<div class="panel"><h3>Déficit financiero de '+money(-result)+'</h3>'+treemap([{id:'own',label:'Recursos propios corrientes',value:f.ownCurrentMillions*million},{id:'other',label:'Transferencias de otras jurisdicciones',value:f.otherCurrentMillions*million},{id:'cap',label:'Recursos de capital',value:f.capitalIncomeMillions*million}],{total:income,format:money,label:'Ingresos municipales 2025',height:180})+
-    '<p class="compact">'+f.deficitDistricts+' municipios cerraron con déficit y '+f.surplusDistricts+' con superávit. Gastos: '+money(spending)+', de los cuales '+money(f.capitalExpenseMillions*million)+' fueron de capital.</p>'+
-    '<p class="small compact no-bottom">'+source('municipalFinance','Informe de finanzas municipales · pp. 8 y 12','#page=13')+' · '+source('municipalDirectory','Explorar Municipios Argentinos')+'</p></div>'+municipalCloseDetails()+'</section>';
+  const previous=municipalReport.annual.at(-2);
+  return '<section class="section" id="municipal-accounts">'+brief('CIERRE 2025','Las cuentas de los 135 municipios en conjunto','En 2024 hubo '+previous.deficitDistricts+' municipios con déficit. En 2025 fueron '+f.deficitDistricts+'.')+
+    '<div class="metrics">'+card('Ingresos totales',money(income),'Cierre de 2025')+
+    card('Gastos totales',money(spending),'Corrientes y de capital')+
+    card('Resultado financiero',money(result),'Déficit de '+share(-result,income)+' de los ingresos','red')+'</div>'+
+    '<div class="panel section-tight"><h3>De dónde salieron los ingresos</h3>'+
+    treemap([{id:'own',label:'Recursos propios corrientes',value:f.ownCurrentMillions*million},{id:'other',label:'Ingresos corrientes de otras jurisdicciones',value:f.otherCurrentMillions*million},{id:'cap',label:'Recursos de capital',value:f.capitalIncomeMillions*million}],{total:income,format:money,label:'Ingresos municipales 2025',height:180})+
+    '<p class="compact">El gasto de capital, de <strong>'+money(f.capitalExpenseMillions*million)+'</strong>, superó la suma del ahorro corriente ('+money(f.currentBalanceMillions*million)+') y los ingresos de capital ('+money(f.capitalIncomeMillions*million)+').</p>'+
+    '<p class="small compact no-bottom">'+source('municipalFinance','Informe oficial · Esquema ahorro-inversión-financiamiento','#page=13')+'</p></div>'+municipalCloseDetails(q)+'</section>';
 }
 function rankedDistricts(indicator){
   const f=muniIndicators[indicator].value;
@@ -381,7 +387,16 @@ function districtCompareMarkup(d){
 }
 function updateDistrict(changeHash=false){
   const {id,indicator}=muniState, d=districtById.get(id), ind=muniIndicators[indicator];
-  if(changeHash)choose('municipio',{partido:id,indicador:indicator,...(muniState.compare?{comparar:muniState.compare}:{})});
+  if(changeHash){
+    const {q}=readRoute();
+    q.set('partido',id);
+    q.set('indicador',indicator);
+    if(muniState.compare)q.set('comparar',muniState.compare);
+    else q.delete('comparar');
+    q.delete('ir');
+    choose('municipio',Object.fromEntries(q));
+    document.querySelector('#municipal-accounts-link').href=route('municipio',{...Object.fromEntries(q),ir:'cuentas'});
+  }
   document.querySelector('#district-select').value=id;
   document.querySelector('#district-indicator').value=indicator;
   const ranked=rankedDistricts(indicator), pos=ranked.findIndex(r=>r.id===id)+1;
@@ -554,7 +569,7 @@ function methodology(){
     schoolCatalog:'Giros a los consejos escolares, enero a julio de cada año.',
     pbg:'Gasto devengado de la APNF dividido por el PBG a precios corrientes. Último PBG publicado: 2024.',
     functions:'Serie histórica por finalidad y función. En 2024 su total difiere del esquema de ejecución general.',
-    municipalFinance:'Informe provincial de los 135 municipios: resultado y número de municipios con déficit o superávit.',
+    municipalFinance:'Cierres de los 135 municipios, 2016–2025. El porcentaje del resultado se calcula sobre los ingresos de cada año. El gasto real se toma del Gráfico 28 a precios de 2025. El gasto por función proviene del Anexo II y de los cuadros regionales de 2025.',
     bulletin:'Buscador de boletines municipales.',
     municipalDirectory:'Directorio externo para seguir explorando municipios.',
     ron:'Serie nacional 2003–2025 de recursos de origen nacional para Buenos Aires.',
@@ -626,6 +641,7 @@ function render({focus=false, keepScroll=false}={}){
   if(!keepScroll)window.scrollTo({top:0,behavior:'instant'});
   if(!keepScroll&&id==='inicio'&&q.get('ir')==='flujo')document.querySelector('#flujo-fiscal').scrollIntoView();
   if(!keepScroll&&id==='cuentas'&&q.get('ir')==='organismos')document.querySelector('#ejecucion-organismos')?.scrollIntoView();
+  if(!keepScroll&&id==='municipio'&&q.get('ir')==='cuentas')document.querySelector('#municipal-accounts').scrollIntoView();
   if(focus&&!dialog.open)main.focus({preventScroll:true});
 }
 function rerender(section,params,focusSelector){
@@ -663,12 +679,23 @@ main.addEventListener('change',e=>{
     document.querySelector('#recaudacion-mensual').outerHTML=monthlyTax(readRoute().q);
     document.querySelector('#monthly-tax').focus({preventScroll:true});
   }
+  if(id==='municipal-series'||id==='municipal-function'){
+    const history=id==='municipal-series';
+    const params={...q,ir:'cuentas',[history?'serieMunicipal':'funcionMunicipal']:e.target.value};
+    choose('municipio',params);
+    document.querySelector('#municipal-accounts-link').href=route('municipio',params);
+    document.querySelector(history?'#historia-municipal':'#funcion-municipal').outerHTML=
+      (history?municipalHistory:municipalFunctionHistory)(readRoute().q);
+    document.getElementById(id).focus({preventScroll:true});
+  }
   if(id==='history-metric'){delete q.modo;delete q.desde;delete q.hasta;rerender('evolucion',{...q,serie:e.target.value},'#history-metric');}
   if(id==='history-from'||id==='history-to')rerender('evolucion',{...q,[id==='history-from'?'desde':'hasta']:e.target.value},'#'+id);
 });
 main.addEventListener('click',e=>{
   flowClick(e);
   const q=currentQuery();
+  const municipalJump=e.target.closest('#municipal-accounts-link');
+  if(municipalJump?.hash===location.hash)document.querySelector('#municipal-accounts').scrollIntoView();
   const b=e.target.closest('button,[data-district]');
   if(!b)return;
   const d=b.dataset;
@@ -691,5 +718,5 @@ dialog.addEventListener('close',()=>{
 });
 dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
 window.addEventListener('hashchange',()=>render({focus:true}));
-matchMedia('(max-width: 560px)').addEventListener('change',()=>{if(['evolucion','presupuesto','cuentas'].includes(readRoute().id))render({keepScroll:true});});
+matchMedia('(max-width: 560px)').addEventListener('change',()=>{if(readRoute().id!=='fuentes'&&readRoute().id!=='inicio')render({keepScroll:true});});
 render();
